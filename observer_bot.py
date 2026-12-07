@@ -11,7 +11,6 @@ from io import BytesIO
 from datetime import datetime, timedelta, timezone
 from PIL import Image, ImageDraw, ImageFont
 from google import genai
-from google.genai import types
 
 # ================= CONFIGURATION (Loaded safely from GitHub Secrets) =================
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -20,8 +19,6 @@ FORCE_SLOT = os.environ.get("FORCE_SLOT", "").strip()
 
 CHANNEL_ID = "@ObserveStatistics"
 BRAND_TAG = "📊 @ObserveStatistics"
-ADMIN_USERNAMES = {"ayush_4020"}  # Unlimited access + /post + /testpost + /report
-DAILY_USER_LIMIT = 12             # Free quota protection for normal users
 HISTORY_FILE = "observer_history.json"
 # =====================================================================================
 
@@ -73,32 +70,8 @@ SCHEDULE = [
     ("22:00", "opinion_poll"),
 ]
 
-LANG_NAMES = {
-    "hi": "Hindi (Devanagari script)",
-    "en": "English",
-    "mr": "Marathi (Devanagari script)",
-    "bn": "Bengali",
-    "ta": "Tamil",
-    "te": "Telugu",
-    "gu": "Gujarati",
-    "pa": "Punjabi",
-    "ur": "Urdu",
-    "es": "Spanish",
-    "fr": "French",
-    "de": "German",
-    "ru": "Russian",
-    "ar": "Arabic",
-}
-
 def load_state():
-    default_state = {
-        "links": [],
-        "posted_slots": {},
-        "user_usage": {},
-        "last_update_id": 0,
-        "admin_chat_id": None,
-        "weekly_stats": {"posts": 0, "bot_chats": 0, "unique_users": [], "last_report_date": ""},
-    }
+    default_state = {"links": [], "posted_slots": {}}
     if os.path.exists(HISTORY_FILE):
         try:
             with open(HISTORY_FILE, "r", encoding="utf-8") as f:
@@ -106,20 +79,16 @@ def load_state():
                 if isinstance(data, list):
                     default_state["links"] = data
                 elif isinstance(data, dict):
-                    default_state.update(data)
+                    default_state["links"] = data.get("links", [])
+                    default_state["posted_slots"] = data.get("posted_slots", {})
         except Exception:
             pass
-    if "weekly_stats" not in default_state or not isinstance(default_state["weekly_stats"], dict):
-        default_state["weekly_stats"] = {"posts": 0, "bot_chats": 0, "unique_users": [], "last_report_date": ""}
     return default_state
 
 def save_state(state):
     today = datetime.now(IST).strftime("%Y-%m-%d")
     state["links"] = list(dict.fromkeys(state.get("links", [])))[-300:]
     state["posted_slots"] = {today: state.get("posted_slots", {}).get(today, [])}
-    state["user_usage"] = {
-        k: v for k, v in state.get("user_usage", {}).items() if k.endswith(f":{today}")
-    }
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2, ensure_ascii=False)
 
@@ -145,26 +114,6 @@ def ask_gemini(contents):
             last_err = e
             time.sleep(1)
     raise last_err
-
-def is_admin(user):
-    uname = (getattr(user, "username", "") or "").lower()
-    return uname in ADMIN_USERNAMES
-
-def check_quota(user):
-    if is_admin(user):
-        return True
-    today = datetime.now(IST).strftime("%Y-%m-%d")
-    key = f"{user.id}:{today}"
-    count = state["user_usage"].get(key, 0)
-    if count >= DAILY_USER_LIMIT:
-        return False
-    state["user_usage"][key] = count + 1
-    return True
-
-def get_user_region_hint(user):
-    code = (getattr(user, "language_code", "") or "en").lower().split("-")[0]
-    lang_label = LANG_NAMES.get(code, f"language code '{code}'")
-    return code, lang_label
 
 def get_font(size, bold=False):
     paths = [
@@ -308,28 +257,6 @@ def safe_send_photo(photo_source, caption):
     except Exception:
         safe_send_text(caption)
 
-def send_admin_report(manual=False):
-    admin_id = state.get("admin_chat_id")
-    if not admin_id:
-        print("Admin chat ID not saved yet. Send /start to @TheObserverAI_bot once from @Ayush_4020.")
-        return
-    ws = state.get("weekly_stats", {})
-    today = datetime.now(IST).strftime("%Y-%m-%d")
-    report = (
-        f"📈 <b>Observe Statistics — {'Instant' if manual else 'Weekly'} Admin Report</b>\n\n"
-        f"• 📢 Channel Posts Published: <b>{ws.get('posts', 0)}</b>\n"
-        f"• 💬 Bot Replies Sent: <b>{ws.get('bot_chats', 0)}</b>\n"
-        f"• 👥 Unique Bot Users: <b>{len(ws.get('unique_users', []))}</b>\n"
-        f"• 🗓 Date: <b>{today} (IST)</b>\n\n"
-        f"Sab kuch smooth chal raha hai! ✅"
-    )
-    try:
-        bot.send_message(admin_id, report, parse_mode="HTML")
-        if not manual:
-            state["weekly_stats"] = {"posts": 0, "bot_chats": 0, "unique_users": [], "last_report_date": today}
-    except Exception as e:
-        print(f"Admin report error: {e}")
-
 def run_slot(slot_type):
     print(f"[{datetime.now(IST).strftime('%H:%M')} IST] Running slot: {slot_type}")
 
@@ -382,7 +309,7 @@ def run_slot(slot_type):
         safe_send_photo(card_img, caption)
         return True
 
-    elif slot_type in ("comparison_card", "relatable_stat"):
+    elif slot_type == "comparison_card":
         comparisons = [
             "Earth's orbital speed around the Sun (107,000 km/h) vs a commercial passenger jet (900 km/h)",
             "Mount Everest height (8.85 km) vs Mariana Trench depth (10.98 km)",
@@ -472,4 +399,63 @@ def run_slot(slot_type):
             return False
 
         lang_map = {
-            "space_poo
+            "space_pool": "Simple Hindi in Devanagari script (strictly no Hinglish) with natural English science terms",
+            "trending_pool": "Crisp English with a 1-line Hindi takeaway in Devanagari script at the end",
+            "data_pool": "Crisp English",
+            "science_pool": "Simple Hindi in Devanagari script (strictly no Hinglish) with natural English science terms",
+            "curiosity_pool": "Crisp English",
+        }
+
+        candidates_text = "\n".join([
+            f"[{i}] Source: {it['source']} | Title: {it['title']} | Info: {it['summary'][:200]}"
+            for i, it in enumerate(items)
+        ])
+
+        prompt = (
+            f"You are Chief Editor of 'Observe Statistics'. From the candidates below, pick the SINGLE most fascinating story, "
+            f"and turn it into a crisp Telegram post.\n"
+            f"STRICT FACTUAL RULE: Stick strictly to the facts and numbers given in the candidate—never invent extra statistics.\n"
+            f"Language: {lang_map[slot_type]}\n"
+            f"Rules: Start with 1 scroll-stopping hook in <b></b> tags. Give 3 short bullet points with relevant emojis. "
+            f"Keep post 65-105 words. No markdown **, only HTML <b>.\n\n"
+            f"Candidates:\n{candidates_text}\n\n"
+            f'Return ONLY valid JSON: {{"chosen_index": 0, "post": "your formatted post text"}}'
+        )
+        raw = re.sub(r"```json|```", "", ask_gemini(prompt)).strip()
+        res = json.loads(raw)
+        idx = int(res.get("chosen_index", 0))
+        best = items[idx] if 0 <= idx < len(items) else items[0]
+
+        sent_links.add(best["link"])
+        state["links"].append(best["link"])
+
+        use_photo = slot_type in ["space_pool", "data_pool", "science_pool", "curiosity_pool"]
+        photo_url = get_image_url(best["entry"]) if use_photo else None
+        footer = f"\n\n📌 Source: <a href='{best['link']}'>{best['source']}</a>\n{BRAND_TAG}"
+
+        if photo_url:
+            safe_send_photo(photo_url, res["post"] + footer)
+        else:
+            safe_send_text(res["post"] + footer)
+        return True
+
+    return False
+
+def main():
+    now = datetime.now(IST)
+    today_str = now.strftime("%Y-%m-%d")
+    now_mins = now.hour * 60 + now.minute
+    posted_today = set(state.get("posted_slots", {}).get(today_str, []))
+
+    slot_to_run = None
+    slot_key = None
+
+    if FORCE_SLOT:
+        slot_to_run = FORCE_SLOT
+        slot_key = f"manual_{FORCE_SLOT}"
+    else:
+        for time_str, s_type in SCHEDULE:
+            if time_str in posted_today:
+                continue
+            sh, sm = map(int, time_str.split(":"))
+            slot_min
