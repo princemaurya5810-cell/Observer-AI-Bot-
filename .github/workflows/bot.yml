@@ -49,5 +49,6 @@ jobs:
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
           git add observer_history.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Update bot memory" && git push)
+          git commit -m "Update bot memory" || exit 0
+          git push
           
