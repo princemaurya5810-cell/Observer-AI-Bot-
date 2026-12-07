@@ -1,0 +1,53 @@
+name: Observe Statistics Auto Bot
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+    - cron: '30 3 * * *'
+    - cron: '0 5 * * *'
+    - cron: '30 6 * * *'
+    - cron: '0 8 * * *'
+    - cron: '0 10 * * *'
+    - cron: '30 11 * * *'
+    - cron: '30 13 * * *'
+    - cron: '0 15 * * *'
+    - cron: '30 16 * * *'
+  workflow_dispatch:
+    inputs:
+      force_slot:
+        description: 'Run a specific slot manually'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Observer Bot
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FORCE_SLOT: ${{ github.event.inputs.force_slot }}
+        run: python observer_bot.py
+
+      - name: Save bot memory
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add observer_history.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Update bot memory" && git push)
+          
