@@ -1,9 +1,11 @@
 {
   "posted_slots": [
     "2026-12-07",
-    "2026-12-08_17:00"
+    "2026-12-08_17:00",
+    "2026-12-08_19:00"
   ],
   "used_topics": [
-    "geog_atacama_driest"
+    "geog_atacama_driest",
+    "tech_data_compression_paradox"
   ]
 }
