@@ -18,6 +18,7 @@ CHANNEL_ID = "@ObserveStatistics"
 ADMIN_USERNAME = "Ayush_4020"
 BOT_USERNAME = "TheObserverAI_bot"
 DAILY_USER_LIMIT = 15
+MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
 
 if not GEMINI_API_KEY or not TELEGRAM_BOT_TOKEN:
     raise RuntimeError("Missing GEMINI_API_KEY or TELEGRAM_BOT_TOKEN!")
@@ -64,7 +65,7 @@ def ask_gemini(prompt, json_mode=False):
     if json_mode:
         config = types.GenerateContentConfig(response_mime_type="application/json")
     last_err = None
-    for model_name in ["gemini-2.5-flash", "gemini-2.5-flash-lite"]:
+    for model_name in MODELS:
         try:
             resp = client.models.generate_content(
                 model=model_name,
@@ -245,7 +246,7 @@ def handle_photo(message):
             f"Reply in {lang_rule}. Keep it concise (under 600 chars), no markdown **."
         )
         ans = None
-        for model_name in ["gemini-2.5-flash", "gemini-2.5-flash-lite"]:
+        for model_name in MODELS:
             try:
                 resp = client.models.generate_content(
                     model=model_name,
@@ -309,6 +310,7 @@ def handle_all_text(message):
         reply = clean_text(ask_gemini(prompt))
         chat_memory[uid].append(f"User: {text}")
         chat_memory[uid].append(f"AI: {reply}")
+        chat_memory[uid] = chat_memory[uid][-10:]
         bot.reply_to(message, reply)
     except Exception:
         bot.reply_to(message, "Abhi network thoda busy hai, ek minute baad phir try karein.")
@@ -318,4 +320,4 @@ if __name__ == "__main__":
     threading.Thread(target=start_health_server, daemon=True).start()
     print("Observer AI Live Bot starting...")
     bot.infinity_polling(timeout=60, long_polling_timeout=60, skip_pending=True)
-    
+                     
