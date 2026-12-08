@@ -20,6 +20,7 @@ FORCE_SLOT = os.environ.get("FORCE_SLOT", "").strip().lower()
 CHANNEL_ID = "@ObserveStatistics"
 HISTORY_FILE = "observer_history.json"
 IST = timezone(timedelta(hours=5, minutes=30))
+MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
 
 if not GEMINI_API_KEY or not TELEGRAM_BOT_TOKEN:
     raise RuntimeError("Missing GEMINI_API_KEY or TELEGRAM_BOT_TOKEN in GitHub Secrets!")
@@ -110,7 +111,7 @@ def ask_gemini(prompt, json_mode=False):
     if json_mode:
         config = types.GenerateContentConfig(response_mime_type="application/json")
     last_err = None
-    for model_name in ["gemini-2.5-flash", "gemini-2.5-flash-lite"]:
+    for model_name in MODELS:
         try:
             resp = client.models.generate_content(
                 model=model_name,
@@ -344,4 +345,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
