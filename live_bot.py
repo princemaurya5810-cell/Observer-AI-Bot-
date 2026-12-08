@@ -2,6 +2,7 @@ import os
 import re
 import json
 import time
+import random
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from collections import defaultdict
@@ -20,6 +21,21 @@ BOT_USERNAME = "TheObserverAI_bot"
 DAILY_USER_LIMIT = 15
 MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
 
+QUIZ_CATEGORIES = [
+    "Physics & Laws of Motion",
+    "Space Exploration & Deep Space",
+    "Mathematics, Logic & Probability",
+    "Human Biology & Neuroscience",
+    "Chemistry & Elements",
+    "World Geography & Extremes",
+    "Computers, Internet & AI",
+    "Earth Science, Volcanoes & Oceans",
+    "World Statistics & Demographics",
+    "Famous Scientific Inventions",
+    "Energy, Electricity & Magnetism",
+    "Animal Kingdom & Evolution",
+]
+
 if not GEMINI_API_KEY or not TELEGRAM_BOT_TOKEN:
     raise RuntimeError("Missing GEMINI_API_KEY or TELEGRAM_BOT_TOKEN!")
 
@@ -30,6 +46,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 user_daily_usage = defaultdict(int)
 usage_date = datetime.now(IST).strftime("%Y-%m-%d")
 chat_memory = defaultdict(list)
+recent_quizzes = defaultdict(list)
 
 LANG_NAMES = {
     "hi": "Hindi (Devanagari script)",
@@ -60,10 +77,14 @@ def parse_json_safe(raw):
     return data
 
 
-def ask_gemini(prompt, json_mode=False):
-    config = None
+def ask_gemini(prompt, json_mode=False, temperature=None):
+    cfg_kwargs = {}
     if json_mode:
-        config = types.GenerateContentConfig(response_mime_type="application/json")
+        cfg_kwargs["response_mime_type"] = "application/json"
+    if temperature is not None:
+        cfg_kwargs["temperature"] = temperature
+    config = types.GenerateContentConfig(**cfg_kwargs) if cfg_kwargs else None
+
     last_err = None
     for model_name in MODELS:
         try:
@@ -146,12 +167,13 @@ def handle_fact(message):
         bot.reply_to(message, "Aaj ka free limit pura ho gaya hai. Kal phir try karein!")
         return
     lang_rule = get_user_region_hint(message.from_user)
+    category = random.choice(QUIZ_CATEGORIES)
     prompt = (
-        f"Share 1 100% factually verified, mind-blowing Science, Space, or World Statistics fact. "
+        f"Share 1 surprising, 100% factually verified fact about {category}. "
         f"Reply in {lang_rule}. Keep it under 450 chars, crisp and engaging, no markdown **."
     )
     try:
-        ans = ask_gemini(prompt)
+        ans = ask_gemini(prompt, temperature=0.9)
         bot.reply_to(message, clean_text(ans))
     except Exception:
         bot.reply_to(message, "Abhi fact load nahi ho paaya, thodi der baad try karein.")
@@ -163,12 +185,13 @@ def handle_compare(message):
         bot.reply_to(message, "Aaj ka free limit pura ho gaya hai. Kal phir try karein!")
         return
     lang_rule = get_user_region_hint(message.from_user)
+    category = random.choice(QUIZ_CATEGORIES)
     prompt = (
-        f"Give a crisp, 100% factually verified 2-item statistical comparison (e.g., Earth vs Mars, India vs Global average, or Light vs Sound) with exact numbers. "
+        f"Give a crisp, 100% factually verified 2-item statistical comparison in {category} with exact numbers. "
         f"Reply in {lang_rule}. Keep it under 450 chars, no markdown **."
     )
     try:
-        ans = ask_gemini(prompt)
+        ans = ask_gemini(prompt, temperature=0.9)
         bot.reply_to(message, clean_text(ans))
     except Exception:
         bot.reply_to(message, "Comparison load karne mein dikkat aayi, thodi der baad try karein.")
@@ -179,13 +202,18 @@ def handle_quiz(message):
     if not check_quota(message.from_user):
         bot.reply_to(message, "Aaj ka free limit pura ho gaya hai. Kal phir try karein!")
         return
+    cid = message.chat.id
+    category = random.choice(QUIZ_CATEGORIES)
+    avoid_list = "; ".join(recent_quizzes[cid][-15:])
     prompt = (
-        'Generate 1 100% factually verified Science, Math, or Space multiple-choice quiz question in simple English. '
-        'Return a single JSON object with exact keys: '
-        '{"question": "under 200 chars", "options": ["opt1", "opt2", "opt3", "opt4"], "correct": 0, "explanation": "under 160 chars"}'
+        f"Generate 1 interesting, 100% factually verified multiple-choice quiz question specifically about '{category}' in simple English. "
+        f"Avoid cliché elementary questions (like Mercury/closest planet or Mars/Red Planet). "
+        f"Do NOT repeat any of these recently asked questions: [{avoid_list}]. "
+        f"Return a single JSON object with exact keys: "
+        f'{{"question": "under 200 chars", "options": ["opt1", "opt2", "opt3", "opt4"], "correct": 0, "explanation": "under 160 chars"}}'
     )
     try:
-        raw = ask_gemini(prompt, json_mode=True)
+        raw = ask_gemini(prompt, json_mode=True, temperature=0.95)
         data = parse_json_safe(raw)
         q = str(data["question"]).strip()[:250]
         opts = [str(o).strip()[:95] for o in data["options"] if str(o).strip()][:4]
@@ -196,7 +224,7 @@ def handle_quiz(message):
             corr = 0
         exp = str(data.get("explanation", "")).strip()[:190]
         bot.send_poll(
-            message.chat.id,
+            cid,
             question=q,
             options=opts,
             type="quiz",
@@ -204,6 +232,8 @@ def handle_quiz(message):
             explanation=exp,
             is_anonymous=(message.chat.type != "private"),
         )
+        recent_quizzes[cid].append(q)
+        recent_quizzes[cid] = recent_quizzes[cid][-20:]
     except Exception as e:
         bot.reply_to(message, f"Quiz load karne mein dikkat aayi: {e}")
 
@@ -217,13 +247,13 @@ def handle_post(message):
     if topic:
         topic_instruction = f"on the topic: {topic}"
     else:
-        topic_instruction = "sharing 1 astonishing, 100% verified science, space, or world statistics fact"
+        topic_instruction = f"sharing 1 astonishing, 100% verified fact in {random.choice(QUIZ_CATEGORIES)}"
     prompt = (
         f"Write a short, verified, crisp Telegram post for 'Observe Statistics' {topic_instruction}. "
         f"Include both English and Hindi (Devanagari) versions. Keep total length under 850 chars, no markdown **, no ask for likes/subscribes."
     )
     try:
-        post_text = ask_gemini(prompt)
+        post_text = ask_gemini(prompt, temperature=0.85)
         safe_send_channel(CHANNEL_ID, f"{post_text}\n\n@ObserveStatistics")
         bot.reply_to(message, "✅ Post @ObserveStatistics par publish ho gaya!")
     except Exception as e:
@@ -320,4 +350,3 @@ if __name__ == "__main__":
     threading.Thread(target=start_health_server, daemon=True).start()
     print("Observer AI Live Bot starting...")
     bot.infinity_polling(timeout=60, long_polling_timeout=60, skip_pending=True)
-                     
