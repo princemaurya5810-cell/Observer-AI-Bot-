@@ -1,10 +1,9 @@
 {
-  "links": [
-    "https://www.nasa.gov/image-detail/afs-8-101-1331/"
+  "posted_slots": [
+    "2026-12-07",
+    "2026-12-08_17:00"
   ],
-  "posted_slots": {
-    "2026-12-07": []
-  },
-  "user_usage": {},
-  "last_update_id": 624813542
+  "used_topics": [
+    "geog_atacama_driest"
+  ]
 }
