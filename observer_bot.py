@@ -30,22 +30,40 @@ bot = telebot.TeleBot(TELEGRAM_BOT_TOKEN, parse_mode=None)
 
 SOURCE_FEEDS = {
     "science": [
-        "[https://www.sciencedaily.com/rss/all.xml](https://www.sciencedaily.com/rss/all.xml)",
-        "[https://phys.org/rss-feed/breaking/](https://phys.org/rss-feed/breaking/)",
+        "https://www.sciencedaily.com/rss/all.xml",
+        "https://phys.org/rss-feed/breaking/",
     ],
     "space": [
-        "[https://www.nasa.gov/rss/dyn/breaking_news.rss](https://www.nasa.gov/rss/dyn/breaking_news.rss)",
-        "[https://www.space.com/feeds/all](https://www.space.com/feeds/all)",
+        "https://www.nasa.gov/rss/dyn/breaking_news.rss",
+        "https://www.space.com/feeds/all",
     ],
     "tech": [
-        "[https://www.technologyreview.com/feed/](https://www.technologyreview.com/feed/)",
-        "[https://feeds.arstechnica.com/arstechnica/technology-lab](https://feeds.arstechnica.com/arstechnica/technology-lab)",
+        "https://www.technologyreview.com/feed/",
+        "https://feeds.arstechnica.com/arstechnica/technology-lab",
     ],
     "world": [
-        "[https://ourworldindata.org/atom.xml](https://ourworldindata.org/atom.xml)",
-        "[https://feeds.bbci.co.uk/news/science_and_environment/rss.xml](https://feeds.bbci.co.uk/news/science_and_environment/rss.xml)",
+        "https://ourworldindata.org/atom.xml",
+        "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
     ],
 }
+
+COMPARISON_THEMES = [
+    "Space & Astronomy (stars, moons, spacecraft speeds, or exoplanets)",
+    "World Geography & Oceans (deepest trenches, longest rivers, or mountains)",
+    "Global Economy & Infrastructure (GDP, railways, renewable energy, or internet)",
+    "Physics & Speeds (light, sound, rockets, or maglev trains)",
+    "Human Biology & Nature (brain, heart, animal speeds, or giant trees)",
+    "Technology & Computing (supercomputers, batteries, satellites, or AI data)",
+]
+
+QUIZ_THEMES = [
+    "Physics & Everyday Science",
+    "Space & Astrophysics",
+    "Mathematics & Probability Paradox",
+    "World Geography & Earth Science",
+    "Human Biology & Chemistry",
+    "Global Statistics & Technology",
+]
 
 SCHEDULE = [
     ("07:30", "stat_ranking_card"),
@@ -61,25 +79,37 @@ SCHEDULE = [
 ]
 
 
+def _ensure_list(val):
+    if isinstance(val, list):
+        return val
+    if isinstance(val, dict):
+        return list(val.keys())
+    return []
+
+
 def load_state():
     default_state = {"posted_slots": [], "used_topics": []}
     if os.path.exists(HISTORY_FILE):
         try:
             with open(HISTORY_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                data.setdefault("posted_slots", [])
-                data.setdefault("used_topics", [])
-                return data
+                if isinstance(data, dict):
+                    return {
+                        "posted_slots": _ensure_list(data.get("posted_slots")),
+                        "used_topics": _ensure_list(data.get("used_topics")),
+                    }
         except Exception:
             pass
     return default_state
 
 
 def save_state(state):
-    state["posted_slots"] = state["posted_slots"][-60:]
-    state["used_topics"] = state["used_topics"][-120:]
+    clean_state = {
+        "posted_slots": _ensure_list(state.get("posted_slots"))[-60:],
+        "used_topics": _ensure_list(state.get("used_topics"))[-120:],
+    }
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
-        json.dump(state, f, indent=2, ensure_ascii=False)
+        json.dump(clean_state, f, indent=2, ensure_ascii=False)
 
 
 def clean_text(text):
@@ -106,10 +136,14 @@ def safe_float(val):
     return float(cleaned) if cleaned else 1.0
 
 
-def ask_gemini(prompt, json_mode=False):
-    config = None
+def ask_gemini(prompt, json_mode=False, temperature=None):
+    cfg_kwargs = {}
     if json_mode:
-        config = types.GenerateContentConfig(response_mime_type="application/json")
+        cfg_kwargs["response_mime_type"] = "application/json"
+    if temperature is not None:
+        cfg_kwargs["temperature"] = temperature
+    config = types.GenerateContentConfig(**cfg_kwargs) if cfg_kwargs else None
+
     last_err = None
     for model_name in MODELS:
         try:
@@ -205,19 +239,20 @@ def create_comparison_card(headline, item1, val1_str, num1, item2, val2_str, num
 
 
 def post_comparison_card(state, mode="comparison"):
-    avoid = ", ".join(state["used_topics"][-15:])
+    avoid = ", ".join(state["used_topics"][-20:])
+    theme = random.choice(COMPARISON_THEMES)
     prompt = (
-        f"Create 1 100% factually verified 2-item {mode} in science, space, geography, or world statistics. "
-        f"Avoid these recent topics: [{avoid}]. "
+        f"Create 1 fresh, 100% factually verified 2-item {mode} in the theme: {theme}. "
+        f"Do NOT repeat Jupiter vs Earth or any of these recent topics: [{avoid}]. "
         f"Return a single JSON object with exact keys: "
-        f'{{"topic_key": "short id", "headline": "English title max 45 chars", '
+        f'{{"topic_key": "short unique id", "headline": "English title max 45 chars", '
         f'"item1": "English label 1", "val1_str": "formatted number 1", "num1": 100, '
         f'"item2": "English label 2", "val2_str": "formatted number 2", "num2": 45, '
-        f'"source": "NASA / World Bank / UN etc", '
+        f'"source": "NASA / World Bank / UN / USGS etc", '
         f'"caption_en": "2 crisp sentences in English", '
         f'"caption_hi": "2 crisp sentences in Hindi (Devanagari)"}}'
     )
-    raw = ask_gemini(prompt, json_mode=True)
+    raw = ask_gemini(prompt, json_mode=True, temperature=0.9)
     data = parse_json_safe(raw)
     img_buf = create_comparison_card(
         str(data["headline"]),
@@ -240,14 +275,15 @@ def post_comparison_card(state, mode="comparison"):
 
 
 def post_poll_quiz(state, mode="quiz"):
-    avoid = ", ".join(state["used_topics"][-15:])
+    avoid = ", ".join(state["used_topics"][-20:])
+    theme = random.choice(QUIZ_THEMES)
     prompt = (
-        f"Create 1 100% factually verified {mode} question about science, space, math paradox, or world data in simple English. "
-        f"Avoid these recent topics: [{avoid}]. "
+        f"Create 1 unique, 100% factually verified {mode} question on the theme: {theme} in simple English. "
+        f"Avoid cliché questions like 'closest planet to the Sun' or 'Red Planet', and avoid: [{avoid}]. "
         f"Return a single JSON object with exact keys: "
-        f'{{"topic_key": "short id", "question": "max 200 chars", "options": ["opt1", "opt2", "opt3", "opt4"], "correct": 0, "explanation": "max 160 chars"}}'
+        f'{{"topic_key": "short unique id", "question": "max 200 chars", "options": ["opt1", "opt2", "opt3", "opt4"], "correct": 0, "explanation": "max 160 chars"}}'
     )
-    raw = ask_gemini(prompt, json_mode=True)
+    raw = ask_gemini(prompt, json_mode=True, temperature=0.9)
     data = parse_json_safe(raw)
     q = str(data["question"]).strip()[:250]
     opts = [str(o).strip()[:95] for o in data["options"] if str(o).strip()][:4]
