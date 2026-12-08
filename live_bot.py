@@ -85,12 +85,13 @@ ADMIN_COMMANDS = PUBLIC_COMMANDS + [
     tg_types.BotCommand("admin", "[Admin] Admin control panel"),
 ]
 
-
 def setup_default_menu():
     try:
         bot.set_my_commands(PUBLIC_COMMANDS, scope=tg_types.BotCommandScopeDefault())
+        bot.set_chat_menu_button(menu_button=tg_types.MenuButtonCommands())
     except Exception as e:
         print(f"Default menu setup error: {e}")
+
 
 
 def sync_admin_menu(message):
