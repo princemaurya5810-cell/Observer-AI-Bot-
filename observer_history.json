@@ -6,7 +6,8 @@
     "2026-12-08_22:00",
     "2026-12-09_07:30",
     "2026-12-09_19:00",
-    "2026-12-09_22:00"
+    "2026-12-09_22:00",
+    "2026-12-10_09:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -14,6 +15,7 @@
     "daily_digest_0822",
     "geog_deepest_trenches",
     "petos_paradox_cancer",
-    "daily_digest_0922"
+    "daily_digest_0922",
+    "science_fact_1009"
   ]
 }
