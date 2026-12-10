@@ -7,7 +7,8 @@
     "2026-12-09_07:30",
     "2026-12-09_19:00",
     "2026-12-09_22:00",
-    "2026-12-10_09:00"
+    "2026-12-10_09:00",
+    "2026-12-10_10:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -16,6 +17,7 @@
     "geog_deepest_trenches",
     "petos_paradox_cancer",
     "daily_digest_0922",
-    "science_fact_1009"
+    "science_fact_1009",
+    "space_voyager_vs_new_horizons"
   ]
 }
