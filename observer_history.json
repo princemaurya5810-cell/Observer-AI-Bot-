@@ -12,7 +12,8 @@
     "2026-12-10_20:30",
     "2026-12-11_07:30",
     "2026-12-11_09:00",
-    "2026-12-11_12:00"
+    "2026-12-11_12:00",
+    "2026-12-11_13:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -26,6 +27,7 @@
     "world_data_1021",
     "global_economy_railway_network",
     "science_fact_1110",
-    "history_today_1112"
+    "history_today_1112",
+    "space_update_1113"
   ]
 }
