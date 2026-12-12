@@ -18,7 +18,8 @@
     "2026-12-12_07:30",
     "2026-12-12_09:00",
     "2026-12-12_12:00",
-    "2026-12-12_13:30"
+    "2026-12-12_13:30",
+    "2026-12-12_20:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -38,6 +39,7 @@
     "geog_longest_rivers",
     "science_fact_1209",
     "history_today_1212",
-    "space_update_1213"
+    "space_update_1213",
+    "world_data_1221"
   ]
 }
