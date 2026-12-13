@@ -20,7 +20,8 @@
     "2026-12-12_12:00",
     "2026-12-12_13:30",
     "2026-12-12_20:30",
-    "2026-12-13_07:30"
+    "2026-12-13_07:30",
+    "2026-12-13_10:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -42,6 +43,7 @@
     "history_today_1212",
     "space_update_1213",
     "world_data_1221",
-    "space_solar_system_moons"
+    "space_solar_system_moons",
+    "global_economy_submarine_cable"
   ]
 }
