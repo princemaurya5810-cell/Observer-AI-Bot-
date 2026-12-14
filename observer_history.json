@@ -25,7 +25,8 @@
     "2026-12-13_12:00",
     "2026-12-13_20:30",
     "2026-12-14_07:30",
-    "2026-12-14_09:00"
+    "2026-12-14_09:00",
+    "2026-12-14_10:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -52,6 +53,7 @@
     "history_today_1312",
     "world_data_1320",
     "global_economy_high_speed_rail",
-    "science_fact_1410"
+    "science_fact_1410",
+    "world_geog_mariana_tonga"
   ]
 }
