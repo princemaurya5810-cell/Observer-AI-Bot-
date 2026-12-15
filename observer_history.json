@@ -30,7 +30,8 @@
     "2026-12-14_12:00",
     "2026-12-14_22:00",
     "2026-12-15_07:30",
-    "2026-12-15_09:00"
+    "2026-12-15_09:00",
+    "2026-12-15_12:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -62,6 +63,7 @@
     "history_today_1412",
     "daily_digest_1422",
     "physics_sound_vs_light_speed",
-    "science_fact_1509"
+    "science_fact_1509",
+    "history_today_1512"
   ]
 }
