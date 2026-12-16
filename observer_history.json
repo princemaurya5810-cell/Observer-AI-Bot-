@@ -34,7 +34,8 @@
     "2026-12-15_12:00",
     "2026-12-15_13:30",
     "2026-12-15_15:30",
-    "2026-12-15_17:00"
+    "2026-12-15_17:00",
+    "2026-12-16_07:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -70,6 +71,7 @@
     "history_today_1512",
     "space_update_1514",
     "tech_ai_news_1516",
-    "math_monty_hall_paradox"
+    "math_monty_hall_paradox",
+    "bio_human_heart_output"
   ]
 }
