@@ -38,7 +38,8 @@
     "2026-12-16_07:30",
     "2026-12-16_09:00",
     "2026-12-16_10:30",
-    "2026-12-16_12:00"
+    "2026-12-16_12:00",
+    "2026-12-16_19:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -78,6 +79,7 @@
     "bio_human_heart_output",
     "science_fact_1610",
     "world_geog_nile_amazon",
-    "history_today_1612"
+    "history_today_1612",
+    "braess_traffic_paradox"
   ]
 }
