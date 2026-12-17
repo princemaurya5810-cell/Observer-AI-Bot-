@@ -43,7 +43,8 @@
     "2026-12-16_20:30",
     "2026-12-16_22:00",
     "2026-12-17_13:30",
-    "2026-12-17_15:30"
+    "2026-12-17_15:30",
+    "2026-12-17_17:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -88,6 +89,7 @@
     "world_data_1621",
     "daily_digest_1622",
     "space_update_1713",
-    "tech_ai_news_1715"
+    "tech_ai_news_1715",
+    "space_astrophysics_rogue_plane"
   ]
 }
