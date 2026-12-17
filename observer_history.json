@@ -45,7 +45,8 @@
     "2026-12-17_13:30",
     "2026-12-17_15:30",
     "2026-12-17_17:00",
-    "2026-12-17_19:00"
+    "2026-12-17_19:00",
+    "2026-12-17_20:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -92,6 +93,7 @@
     "space_update_1713",
     "tech_ai_news_1715",
     "space_astrophysics_rogue_plane",
-    "bio_chem_dilution_paradox"
+    "bio_chem_dilution_paradox",
+    "world_data_1721"
   ]
 }
