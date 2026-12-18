@@ -48,7 +48,8 @@
     "2026-12-17_19:00",
     "2026-12-17_20:30",
     "2026-12-17_22:00",
-    "2026-12-18_12:00"
+    "2026-12-18_12:00",
+    "2026-12-18_15:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -98,6 +99,7 @@
     "bio_chem_dilution_paradox",
     "world_data_1721",
     "daily_digest_1722",
-    "history_today_1813"
+    "history_today_1813",
+    "tech_ai_news_1815"
   ]
 }
