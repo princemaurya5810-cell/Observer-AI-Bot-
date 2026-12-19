@@ -53,7 +53,8 @@
     "2026-12-18_19:00",
     "2026-12-18_20:30",
     "2026-12-18_22:00",
-    "2026-12-19_12:00"
+    "2026-12-19_12:00",
+    "2026-12-19_15:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -108,6 +109,7 @@
     "math_boy_girl_paradox",
     "world_data_1821",
     "daily_digest_1822",
-    "history_today_1912"
+    "history_today_1912",
+    "tech_ai_news_1916"
   ]
 }
