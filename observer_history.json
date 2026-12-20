@@ -58,7 +58,8 @@
     "2026-12-19_17:00",
     "2026-12-19_19:00",
     "2026-12-19_20:30",
-    "2026-12-19_22:00"
+    "2026-12-19_22:00",
+    "2026-12-20_12:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -118,6 +119,7 @@
     "physics_ice_melt_water_level",
     "math_paradox_birthday_problem",
     "world_data_1920",
-    "daily_digest_1923"
+    "daily_digest_1923",
+    "history_today_2012"
   ]
 }
