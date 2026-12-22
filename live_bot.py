@@ -535,4 +535,16 @@ def handle_quiz(message):
         safe_reply(message, "Aaj ka free limit pura ho gaya hai. Kal phir try karein!")
         return
     send_typing(message.chat.id)
-    topic = get_command_arg(message, "quiz
+    topic = get_command_arg(message, "quiz")
+    try:
+        generate_and_send_quiz(message.chat.id, is_anonymous=False, topic_hint=topic)
+    except Exception as e:
+        msg = f"Quiz error: {e}" if is_admin(message) else "Abhi quiz generate nahi ho paaya, thodi der baad try karein."
+        safe_reply(message, msg)
+
+
+if __name__ == "__main__":
+    setup_default_menu()
+    threading.Thread(target=start_health_server, daemon=True).start()
+    print("Observer AI Bot started...")
+    bot.infinity_polling(skip_pending=True)
