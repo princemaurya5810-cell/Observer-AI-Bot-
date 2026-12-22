@@ -22,17 +22,25 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: observer-bot-memory
+  cancel-in-progress: false
+
 jobs:
   run-bot:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+          cache: 'pip'
 
       - name: Install dependencies
         run: pip install -r requirements.txt
@@ -46,9 +54,26 @@ jobs:
 
       - name: Save bot memory
         run: |
+          set -e
+          if [ ! -f observer_history.json ]; then
+            echo "observer_history.json missing; skipping commit."
+            exit 0
+          fi
+
+          # Validate JSON before staging so malformed state is never committed
+          python -m json.tool observer_history.json > /dev/null
+
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add observer_history.json
-          git commit -m "Update bot memory" || exit 0
-          git push
-          
+
+          # Stage ONLY observer_history.json, never code files
+          git add -- observer_history.json
+
+          if git diff --cached --quiet; then
+            echo "No memory changes to commit."
+            exit 0
+          fi
+
+          git commit -m "Update bot memory [skip render]"
+          git pull --rebase origin main
+          git push origin main
