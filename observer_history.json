@@ -60,7 +60,8 @@
     "2026-12-21_17:00",
     "2026-12-21_20:30",
     "2026-12-22_13:30",
-    "2026-12-22_15:30"
+    "2026-12-22_15:30",
+    "2026-12-22_17:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -131,10 +132,12 @@
     "tech_ai_news_2116",
     "world_data_2121",
     "space_update_2213",
-    "tech_ai_productivity_agents"
+    "tech_ai_productivity_agents",
+    "math_sleeping_beauty_paradox"
   ],
   "used_headlines": [
-    "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments."
+    "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
+    "In the Sleeping Beauty problem, a fair coin is tossed on Sunday. If heads, she's woken Monday. If tails, woken Monday and Tuesday with memory erased. Upon waking, what is her ratio"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/"
