@@ -63,7 +63,8 @@
     "2026-12-22_15:30",
     "2026-12-22_17:00",
     "2026-12-22_19:00",
-    "2026-12-22_20:30"
+    "2026-12-22_20:30",
+    "2026-12-22_22:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -137,16 +138,28 @@
     "tech_ai_productivity_agents",
     "math_sleeping_beauty_paradox",
     "physics_lamp_paradox",
-    "world_data_egg_production_animals"
+    "world_data_egg_production_animals",
+    "math_paradox_san_petersburgo"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
     "In the Sleeping Beauty problem, a fair coin is tossed on Sunday. If heads, she's woken Monday. If tails, woken Monday and Tuesday with memory erased. Upon waking, what is her ratio",
     "If a lamp is turned on at 1 min, off at 0.5 min, on at 0.25 min, and so on, what is the state of the lamp at exactly 2 minutes?",
-    "Which industry ends more animal lives than beef, pork, and lamb combined? It's not meat—it's eggs."
+    "Which industry ends more animal lives than beef, pork, and lamb combined? It's not meat—it's eggs.",
+    "In the St. Petersburg Paradox, a coin is flipped until tails. Payoff doubles each time ($2^n$). What is the expected value (expected value)? / सेंट पीटर्सबर्ग विरोधाभास में, सिक्का टेल आने तक उछलता है"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
     "https://ourworldindata.org/egg-production-kills-more-animals-than-beef-pork-and-lamb-combined"
+  ],
+  "recent_posts": [
+    {
+      "date": "2026-12-22",
+      "slot": "22:00",
+      "format": "math_paradox:en_with_hi_hint",
+      "topic_key": "math_paradox_san_petersburgo",
+      "headline": "In the St. Petersburg Paradox, a coin is flipped until tails. Payoff doubles each time ($2^n$). What is the expected value (expected value)? / सेंट पीटर्सबर्ग विरोधाभास में, सिक्का टेल आने तक उछलता है",
+      "source": ""
+    }
   ]
 }
