@@ -8,11 +8,11 @@ import time
 import random
 import logging
 import threading
-import traceback
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 
+import requests
 import telebot
 from telebot import types as tg_types
 from telebot.apihelper import ApiTelegramException
@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw, ImageFont
 from google import genai
 from google.genai import types as genai_types
 
+# Configure unbuffered stdout logging immediately for Render
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
@@ -28,14 +29,73 @@ logging.basicConfig(
 )
 logger = logging.getLogger("ObserverAI")
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 PORT = int(os.environ.get("PORT", "10000"))
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+HISTORY_FILE = os.path.join(BASE_DIR, "observer_history.json")
+GITHUB_HISTORY_RAW_URL = os.environ.get(
+    "GITHUB_HISTORY_RAW_URL",
+    "https://raw.githubusercontent.com/princemaurya5810-cell/Observer-AI-Bot-/main/observer_history.json",
+).strip()
+
+# Prevent Telegram HTTP calls from hanging forever on Render
+telebot.apihelper.CONNECT_TIMEOUT = 10
+telebot.apihelper.READ_TIMEOUT = 25
+
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(b"Observer AI Live OK")
+
+    def do_HEAD(self):
+        self.send_response(200)
+        self.end_headers()
+
+    def log_message(self, format, *args):
+        return
+
+
+_health_server_started = False
+_health_server_lock = threading.Lock()
+
+
+def start_health_server():
+    global _health_server_started
+    with _health_server_lock:
+        if _health_server_started:
+            return
+        _health_server_started = True
+    try:
+        server = HTTPServer(("0.0.0.0", PORT), HealthHandler)
+        logger.info("Health server bound and listening on 0.0.0.0:%s", PORT)
+        server.serve_forever()
+    except Exception as e:
+        logger.exception("Health server crashed: %s", e)
+
+
+def ensure_health_server_running():
+    """Start the HTTP server immediately so Render port scans always succeed."""
+    t = threading.Thread(target=start_health_server, daemon=True)
+    t.start()
+    time.sleep(0.15)
+
+
+# Start health server IMMEDIATELY when run as main (before any external API calls!)
+if __name__ == "__main__":
+    ensure_health_server_running()
+
+GEMINI_API_KEY = (
+    os.environ.get("GEMINI_API_KEY", "").strip()
+    or os.environ.get("GOOGLE_API_KEY", "").strip()
+)
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 
 CHANNEL_ID = "@ObserveStatistics"
 ADMIN_USERNAME = "Ayush_4020"
 BOT_USERNAME = os.environ.get("BOT_USERNAME", "TheObserverAI_bot").lstrip("@")
-DAILY_USER_LIMIT = 15
+DAILY_USER_LIMIT = 20
 
 # Verified active, non-deprecated models (all support free tier)
 DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"]
@@ -45,6 +105,11 @@ MODELS = _env_models if _env_models else DEFAULT_MODELS
 GEMINI_TIMEOUT_MS = 45_000
 MAX_CHAT_HISTORY_MESSAGES = 16  # 8 user/assistant turns
 BOT_SIGNATURE = "📊 @ObserveStatistics"
+
+# Auto-disabled if key is on Free Tier (where Search Grounding tool is unavailable)
+_SEARCH_GROUNDING_AVAILABLE = True
+_CHANNEL_MEMORY_CACHE = {"ts": 0.0, "text": ""}
+_CHANNEL_MEMORY_TTL = 900  # 15 minutes
 
 BANNED_HASHTAGS = {
     "facts", "fact", "viral", "trending", "knowledge", "daily", "interesting",
@@ -65,10 +130,11 @@ QUIZ_CATEGORIES = [
     "Famous Scientific Inventions",
     "Energy, Electricity & Magnetism",
     "Animal Kingdom & Evolution",
+    "India Science, ISRO & Economy Stats",
 ]
 
 if not GEMINI_API_KEY or not TELEGRAM_BOT_TOKEN:
-    logger.critical("Missing required env vars: GEMINI_API_KEY and/or TELEGRAM_BOT_TOKEN")
+    logger.critical("Missing required env vars: GEMINI_API_KEY (or GOOGLE_API_KEY) and/or TELEGRAM_BOT_TOKEN")
     raise RuntimeError("Missing GEMINI_API_KEY or TELEGRAM_BOT_TOKEN!")
 
 client = genai.Client(
@@ -88,7 +154,7 @@ recent_quizzes = defaultdict(list)
 admin_menu_synced = set()
 
 LANG_NAMES = {
-    "hi": "Hindi (Devanagari script)",
+    "hi": "Hindi (Devanagari script) with English technical terms in brackets when helpful",
     "en": "English",
     "bn": "Bengali",
     "ta": "Tamil",
@@ -100,33 +166,24 @@ LANG_NAMES = {
 
 PUBLIC_COMMANDS = [
     tg_types.BotCommand("start", "Start Observer AI"),
-    tg_types.BotCommand("quiz", "Interactive Science/Math/Space Quiz"),
-    tg_types.BotCommand("fact", "Ek verified rochak tathya paayein"),
-    tg_types.BotCommand("compare", "Do cheezon ka data comparison dekhein"),
-    tg_types.BotCommand("verify", "Kisi claim ya post ka fact-check karein"),
-    tg_types.BotCommand("myth", "Ek popular myth aur uska asli sach"),
-    tg_types.BotCommand("explain", "Koi bhi topic aasaan bhasha mein samjhein"),
+    tg_types.BotCommand("quiz", "Bilingual Science/Math/Space Quiz"),
+    tg_types.BotCommand("fact", "Verified rochak tathya (with live context)"),
+    tg_types.BotCommand("compare", "Do cheezon ka data comparison"),
+    tg_types.BotCommand("verify", "Kisi claim ya news ka fact-check"),
+    tg_types.BotCommand("myth", "Popular myth aur uska asli sach"),
+    tg_types.BotCommand("explain", "Koi bhi topic aasaan bhasha mein"),
+    tg_types.BotCommand("latest", "Channel ke recent posts dekhein"),
     tg_types.BotCommand("help", "Saare commands ki guide"),
 ]
 
 ADMIN_COMMANDS = PUBLIC_COMMANDS + [
-    tg_types.BotCommand("post", "[Admin] Channel par bilingual post bhejein"),
-    tg_types.BotCommand("postquiz", "[Admin] Channel par quiz poll bhejein"),
+    tg_types.BotCommand("post", "[Admin] Channel par creative post bhejein"),
+    tg_types.BotCommand("postquiz", "[Admin] Channel par bilingual quiz poll bhejein"),
     tg_types.BotCommand("postcard", "[Admin] Channel par comparison card bhejein"),
     tg_types.BotCommand("status", "[Admin] Bot uptime aur usage stats dekhein"),
     tg_types.BotCommand("resetquota", "[Admin] Aaj ka user quota reset karein"),
     tg_types.BotCommand("admin", "[Admin] Admin control panel"),
 ]
-
-CHAT_SYSTEM_INSTRUCTION = (
-    "You are Observer AI, the friendly, sharp, factually accurate assistant of the Telegram channel @ObserveStatistics. "
-    "Answer the user's question directly and clearly without unnecessary fluff or self-introductions. "
-    "Reply in the exact same language and script as the user's latest message "
-    "(English -> English, Hinglish -> Hinglish, Hindi Devanagari -> Hindi Devanagari). "
-    "For statistics, science, space, or factual claims, be accurate and cite well-known sources when relevant (NASA, ISRO, WHO, UN, Our World in Data, etc.). "
-    "Do not use markdown ** or __ formatting; keep formatting clean and readable with short paragraphs or simple bullet points (•). "
-    "Never pretend to verify live breaking news if you are uncertain; state what is established."
-)
 
 
 class GeminiBlockedError(RuntimeError):
@@ -135,6 +192,113 @@ class GeminiBlockedError(RuntimeError):
 
 class GeminiRateLimitError(RuntimeError):
     """Raised when Gemini returns quota/rate-limit errors across all models."""
+
+
+def get_channel_memory_context(force_refresh=False):
+    """Load recent channel posts from GitHub raw (fallback: local JSON) so chat learns from the channel."""
+    now = time.time()
+    if not force_refresh and _CHANNEL_MEMORY_CACHE["text"] and (now - _CHANNEL_MEMORY_CACHE["ts"]) < _CHANNEL_MEMORY_TTL:
+        return _CHANNEL_MEMORY_CACHE["text"]
+
+    data = None
+    if GITHUB_HISTORY_RAW_URL:
+        try:
+            resp = requests.get(GITHUB_HISTORY_RAW_URL, timeout=6)
+            if resp.ok:
+                data = resp.json()
+        except Exception as e:
+            logger.debug("Could not refresh channel memory from GitHub raw: %s", e)
+
+    if data is None and os.path.exists(HISTORY_FILE):
+        try:
+            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception as e:
+            logger.warning("Could not read local %s: %s", HISTORY_FILE, e)
+
+    lines = []
+    if isinstance(data, dict):
+        recent_posts = data.get("recent_posts") or []
+        if isinstance(recent_posts, list) and recent_posts:
+            for item in recent_posts[-10:]:
+                if isinstance(item, dict):
+                    dt = item.get("date", "")
+                    head = item.get("headline", "")
+                    fmt = item.get("format", "")
+                    src = item.get("source", "")
+                    if head:
+                        meta = f" [{fmt}]" if fmt else ""
+                        src_str = f" (Source: {src})" if src else ""
+                        lines.append(f"• {dt}{meta}: {head}{src_str}")
+        if not lines:
+            for h in (data.get("used_headlines") or [])[-8:]:
+                lines.append(f"• {h}")
+            if not lines:
+                for t in (data.get("used_topics") or [])[-8:]:
+                    lines.append(f"• {t}")
+
+    summary = "\n".join(lines).strip()
+    _CHANNEL_MEMORY_CACHE["ts"] = now
+    _CHANNEL_MEMORY_CACHE["text"] = summary
+    return summary
+
+
+def build_chat_system_instruction():
+    today_ist = datetime.now(IST).strftime("%d %B %Y, %I:%M %p IST")
+    mem = get_channel_memory_context()
+    mem_block = (
+        f"\n\nRecent posts published on @ObserveStatistics (for context if user asks about the channel):\n{mem}"
+        if mem
+        else ""
+    )
+    return (
+        f"You are Observer AI, the friendly, sharp, factually accurate assistant of the Telegram channel @ObserveStatistics "
+        f"(built for Indian and global curious readers). Current date/time: {today_ist}.\n"
+        f"Answer directly, clearly, and naturally with light tasteful emojis when helpful — no filler or robotic self-intros. "
+        f"Reply in the exact same language and script as the user's latest message "
+        f"(English -> English, Hinglish -> Hinglish, Hindi Devanagari -> Hindi Devanagari with English technical terms in brackets when helpful). "
+        f"Cite credible sources when sharing stats or current news (NASA, ISRO, WHO, UN, RBI, Our World in Data, etc.). "
+        f"If you do not have live web search access for a breaking event from today, be honest about it instead of guessing. "
+        f"Do not use markdown ** or __ formatting; use crisp short paragraphs or bullet points (•)."
+        f"{mem_block}"
+    )
+
+
+def fetch_quick_live_news_context(query_hint=""):
+    """Lightweight free live RSS fallback for current-affairs queries."""
+    urls = [
+        "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en",
+        "https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=en-IN&gl=IN&ceid=IN:en",
+        "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=en-IN&gl=IN&ceid=IN:en",
+    ]
+    if query_hint:
+        q_enc = requests.utils.quote(query_hint[:100])
+        urls.insert(0, f"https://news.google.com/rss/search?q={q_enc}&hl=en-IN&gl=IN&ceid=IN:en")
+    items = []
+    for url in urls[:2]:
+        try:
+            r = requests.get(url, timeout=6, headers={"User-Agent": "ObserverAI-Bot/2.0"})
+            if not r.ok:
+                continue
+            titles = re.findall(r"<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", r.text)
+            for t in titles[1:6]:
+                clean_t = html.unescape(t).strip()
+                if clean_t and clean_t not in items:
+                    items.append(clean_t)
+        except Exception:
+            continue
+    return "\n".join(f"- {it}" for it in items[:6])
+
+
+def _looks_like_live_query(text):
+    t = (text or "").lower()
+    keywords = (
+        "today", "aaj", "latest", "recent", "news", "current", "now", "abhi",
+        "live", "2026", "2027", "update", "price", "score", "match", "election",
+        "launch", "isro", "nasa", "stock", "weather", "who won", "kya hua",
+        "breaking", "trending", "taaza", "khabar", "haal",
+    )
+    return any(k in t for k in keywords)
 
 
 def setup_default_menu():
@@ -180,7 +344,6 @@ def strip_html_tags(text):
 
 
 def validate_telegram_html(text):
-    """Ensure only balanced supported <b>/<i>/<code> tags remain."""
     tag_re = re.compile(r"<(/?)(b|i|code)>", re.IGNORECASE)
     stack = []
     for match in tag_re.finditer(text):
@@ -195,21 +358,17 @@ def validate_telegram_html(text):
 
 
 def safe_truncate_html(text, limit):
-    """Truncate HTML text safely without splitting tags or leaving unclosed tags."""
     if len(text) <= limit:
         return text
     raw_cut = text[: max(limit - 3, 0)]
-    # Avoid cutting inside an open angle bracket
     last_lt = raw_cut.rfind("<")
     last_gt = raw_cut.rfind(">")
     if last_lt > last_gt:
         raw_cut = raw_cut[:last_lt]
-    # Avoid cutting inside an HTML entity like &amp;
     last_amp = raw_cut.rfind("&")
     last_semi = raw_cut.rfind(";")
     if last_amp > last_semi and len(raw_cut) - last_amp < 8:
         raw_cut = raw_cut[:last_amp]
-    # Close any open tags in reverse order
     tag_re = re.compile(r"<(/?)(b|i|code)>", re.IGNORECASE)
     stack = []
     for match in tag_re.finditer(raw_cut):
@@ -225,7 +384,6 @@ def safe_truncate_html(text, limit):
 
 
 def clean_hashtags(raw_tags, fallback_tags=None):
-    """Normalize and keep 3-5 relevant, non-spam topic hashtags."""
     if isinstance(raw_tags, str):
         candidates = re.split(r"[\s,]+", raw_tags)
     elif isinstance(raw_tags, list):
@@ -260,7 +418,6 @@ def clean_hashtags(raw_tags, fallback_tags=None):
 
 
 def format_channel_html_post(hook, body_en, body_hi, source, hashtags, max_len=4000):
-    """Build a safely escaped, balanced Telegram HTML post with hook, hashtags, and signature."""
     hook_clean = clean_text(hook).replace("\n", " ").strip()
     en_clean = clean_text(body_en)
     hi_clean = clean_text(body_hi)
@@ -275,7 +432,7 @@ def format_channel_html_post(hook, body_en, body_hi, source, hashtags, max_len=4
     if hi_clean:
         parts.append(escape_html(hi_clean))
     if src_clean:
-        parts.append(f"<i>Source: {escape_html(src_clean)}</i>")
+        parts.append(f"<i>📌 Source: {escape_html(src_clean)}</i>")
 
     footer = f"{' '.join(tags)}\n{BOT_SIGNATURE}" if tags else BOT_SIGNATURE
     body = "\n\n".join(parts)
@@ -330,19 +487,9 @@ def safe_reply(message, text, parse_mode=None):
     for idx, chunk in enumerate(chunks):
         try:
             if idx == 0:
-                bot.reply_to(
-                    message,
-                    chunk,
-                    parse_mode=parse_mode,
-                    disable_web_page_preview=True,
-                )
+                bot.reply_to(message, chunk, parse_mode=parse_mode, disable_web_page_preview=True)
             else:
-                bot.send_message(
-                    message.chat.id,
-                    chunk,
-                    parse_mode=parse_mode,
-                    disable_web_page_preview=True,
-                )
+                bot.send_message(message.chat.id, chunk, parse_mode=parse_mode, disable_web_page_preview=True)
         except ApiTelegramException as e:
             logger.error(
                 "Telegram reply failed (chat_id=%s, code=%s, parse_mode=%s): %s",
@@ -360,15 +507,10 @@ def safe_reply(message, text, parse_mode=None):
                         bot.send_message(message.chat.id, plain, disable_web_page_preview=True)
                     continue
                 except Exception as retry_err:
-                    logger.error("Plain-text fallback reply also failed: %s", retry_err)
-            # If reply_to target message was deleted/invalid, fallback to send_message
+                    logger.error("Plain-text fallback reply failed: %s", retry_err)
             if idx == 0 and e.error_code == 400:
                 try:
-                    bot.send_message(
-                        message.chat.id,
-                        strip_html_tags(chunk)[:3950],
-                        disable_web_page_preview=True,
-                    )
+                    bot.send_message(message.chat.id, strip_html_tags(chunk)[:3950], disable_web_page_preview=True)
                 except Exception as send_err:
                     logger.error("Fallback send_message failed: %s", send_err)
         except Exception as e:
@@ -380,24 +522,11 @@ def safe_send_channel(chat_id, text, parse_mode=None):
     if len(prepared) > 4000:
         prepared = safe_truncate_html(prepared, 4000) if parse_mode == "HTML" else (prepared[:3990] + "...")
     try:
-        return bot.send_message(
-            chat_id,
-            prepared,
-            parse_mode=parse_mode,
-            disable_web_page_preview=True,
-        )
+        return bot.send_message(chat_id, prepared, parse_mode=parse_mode, disable_web_page_preview=True)
     except ApiTelegramException as e:
-        logger.error(
-            "Telegram channel send failed (chat_id=%s, code=%s, parse_mode=%s): %s",
-            chat_id,
-            e.error_code,
-            parse_mode,
-            e.description,
-        )
+        logger.error("Telegram channel send failed (code=%s): %s", e.error_code, e.description)
         if parse_mode == "HTML" and e.error_code == 400:
-            plain = strip_html_tags(prepared)[:4000]
-            logger.warning("Retrying channel send as plain text after HTML error.")
-            return bot.send_message(chat_id, plain, disable_web_page_preview=True)
+            return bot.send_message(chat_id, strip_html_tags(prepared)[:4000], disable_web_page_preview=True)
         raise
 
 
@@ -407,18 +536,10 @@ def safe_send_channel_photo(chat_id, img_buf, caption, parse_mode=None):
         img_buf.seek(0)
         return bot.send_photo(chat_id, img_buf, caption=prepared, parse_mode=parse_mode)
     except ApiTelegramException as e:
-        logger.error(
-            "Telegram send_photo failed (chat_id=%s, code=%s, parse_mode=%s): %s",
-            chat_id,
-            e.error_code,
-            parse_mode,
-            e.description,
-        )
+        logger.error("Telegram send_photo failed (code=%s): %s", e.error_code, e.description)
         if parse_mode == "HTML" and e.error_code == 400:
             img_buf.seek(0)
-            plain = strip_html_tags(prepared)[:1020]
-            logger.warning("Retrying send_photo as plain text after HTML error.")
-            return bot.send_photo(chat_id, img_buf, caption=plain)
+            return bot.send_photo(chat_id, img_buf, caption=strip_html_tags(prepared)[:1020])
         raise
 
 
@@ -450,7 +571,6 @@ def safe_float(val):
 
 
 def _extract_gemini_text(resp, model_name):
-    """Safely extract text from a Gemini response, logging blocks/empty output clearly."""
     if resp is None:
         logger.warning("Gemini model=%s returned None response.", model_name)
         return None, "empty_response"
@@ -463,19 +583,12 @@ def _extract_gemini_text(resp, model_name):
             return None, f"blocked:{block_reason}"
 
     candidates = getattr(resp, "candidates", None) or []
-    finish_reason = None
-    if candidates:
-        finish_reason = getattr(candidates[0], "finish_reason", None)
+    finish_reason = getattr(candidates[0], "finish_reason", None) if candidates else None
 
     try:
         text = resp.text
     except ValueError as ve:
-        logger.warning(
-            "Gemini model=%s resp.text raised ValueError (finish_reason=%s): %s",
-            model_name,
-            finish_reason,
-            ve,
-        )
+        logger.warning("Gemini model=%s resp.text ValueError (finish_reason=%s): %s", model_name, finish_reason, ve)
         return None, f"finish_reason:{finish_reason}"
 
     if text and text.strip():
@@ -489,15 +602,16 @@ def _extract_gemini_text(resp, model_name):
     return None, "empty_text"
 
 
-def ask_gemini(prompt, json_mode=False, temperature=None, system_instruction=None, max_retries_per_model=2):
-    cfg_kwargs = {}
-    if json_mode:
-        cfg_kwargs["response_mime_type"] = "application/json"
-    if temperature is not None:
-        cfg_kwargs["temperature"] = temperature
-    if system_instruction:
-        cfg_kwargs["system_instruction"] = system_instruction
-    config = genai_types.GenerateContentConfig(**cfg_kwargs) if cfg_kwargs else None
+def ask_gemini(
+    prompt,
+    json_mode=False,
+    temperature=None,
+    system_instruction=None,
+    use_search=False,
+    max_retries_per_model=2,
+):
+    global _SEARCH_GROUNDING_AVAILABLE
+    want_search = use_search and not json_mode and _SEARCH_GROUNDING_AVAILABLE
 
     last_err = None
     saw_rate_limit = False
@@ -505,6 +619,17 @@ def ask_gemini(prompt, json_mode=False, temperature=None, system_instruction=Non
 
     for model_name in MODELS:
         for attempt in range(1, max_retries_per_model + 1):
+            cfg_kwargs = {}
+            if json_mode:
+                cfg_kwargs["response_mime_type"] = "application/json"
+            if temperature is not None:
+                cfg_kwargs["temperature"] = temperature
+            if system_instruction:
+                cfg_kwargs["system_instruction"] = system_instruction
+            if want_search:
+                cfg_kwargs["tools"] = [genai_types.Tool(google_search=genai_types.GoogleSearch())]
+            config = genai_types.GenerateContentConfig(**cfg_kwargs) if cfg_kwargs else None
+
             try:
                 resp = client.models.generate_content(
                     model=model_name,
@@ -517,9 +642,8 @@ def ask_gemini(prompt, json_mode=False, temperature=None, system_instruction=Non
                 if issue and issue.startswith("blocked:"):
                     saw_block = True
                     last_err = GeminiBlockedError(f"Content blocked ({issue})")
-                    # Safety blocks won't fix themselves on retry of same model
                     break
-                if issue and ("SAFETY" in issue.upper() or "PROHIBITED" in issue.upper() or "RECITATION" in issue.upper()):
+                if issue and any(t in issue.upper() for t in ("SAFETY", "PROHIBITED", "RECITATION")):
                     saw_block = True
                     last_err = GeminiBlockedError(f"Response blocked ({issue})")
                     break
@@ -528,6 +652,16 @@ def ask_gemini(prompt, json_mode=False, temperature=None, system_instruction=Non
             except Exception as e:
                 last_err = e
                 err_str = str(e).upper()
+                # Gracefully disable Google Search Grounding if unavailable on this API tier
+                if want_search and any(
+                    tok in err_str
+                    for tok in ("GOOGLE_SEARCH", "GROUNDING", "TOOL", "NOT SUPPORTED", "BILLING", "PERMISSION_DENIED", "FAILED_PRECONDITION")
+                ):
+                    logger.warning("Google Search Grounding unavailable on this API key tier; falling back to RSS/standard mode: %s", e)
+                    _SEARCH_GROUNDING_AVAILABLE = False
+                    want_search = False
+                    continue
+
                 is_rate_limit = "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "QUOTA" in err_str
                 is_transient = (
                     is_rate_limit
@@ -540,11 +674,11 @@ def ask_gemini(prompt, json_mode=False, temperature=None, system_instruction=Non
                 if is_rate_limit:
                     saw_rate_limit = True
                 logger.warning(
-                    "Gemini call failed (model=%s, attempt=%d/%d, transient=%s): %s",
+                    "Gemini call failed (model=%s, attempt=%d/%d, search=%s): %s",
                     model_name,
                     attempt,
                     max_retries_per_model,
-                    is_transient,
+                    want_search,
                     e,
                 )
                 if is_transient and attempt < max_retries_per_model:
@@ -677,21 +811,42 @@ def create_comparison_card(headline, item1, val1_str, num1, item2, val2_str, num
     return buf
 
 
-def generate_and_send_quiz(target_chat_id, is_anonymous=False, topic_hint=""):
+def generate_and_send_quiz(target_chat_id, is_anonymous=False, topic_hint="", bilingual_style="auto"):
     category = topic_hint.strip() if topic_hint.strip() else random.choice(QUIZ_CATEGORIES)
     avoid_list = "; ".join(recent_quizzes[target_chat_id][-15:])
+    if bilingual_style == "auto":
+        bilingual_style = random.choice(["bilingual_mix", "hi_with_en_terms", "en_with_hi_hint"])
+
+    if bilingual_style == "hi_with_en_terms":
+        lang_rule = (
+            "Write the question in clear Hindi (Devanagari) with important technical/scientific terms in English brackets, "
+            "e.g. 'गुरुत्वाकर्षण (Gravity)'. Options should also be Hindi with English technical terms where helpful."
+        )
+    elif bilingual_style == "en_with_hi_hint":
+        lang_rule = (
+            "Write the question in crisp English followed by a short Hindi translation after ' / ', keeping technical words in both. "
+            "Keep options concise in English (or English/Hindi if very short)."
+        )
+    else:
+        lang_rule = (
+            "Write a compact bilingual English + Hindi (Devanagari) question separated by ' / ' with technical terms in both languages. "
+            "Options should include Hindi + English for technical terms when they fit under 90 chars."
+        )
+
     prompt = (
-        f"Generate 1 interesting, 100% factually verified multiple-choice quiz question specifically about '{category}' in simple English. "
-        f"All 4 options MUST be distinct. Avoid cliché elementary questions (like Mercury/closest planet or Mars/Red Planet). "
+        f"Generate 1 interesting, 100% factually verified multiple-choice quiz question specifically about '{category}'. "
+        f"{lang_rule} "
+        f"CRITICAL LIMITS: `question` MUST be under 240 chars total; each option MUST be under 88 chars total; `explanation` under 180 chars (bilingual or crisp Hinglish/English with source). "
+        f"All 4 options MUST be distinct and plausible. Avoid cliché elementary questions (like Mercury/closest planet or Mars/Red Planet). "
         f"Do NOT repeat any of these recently asked questions: [{avoid_list}]. "
         f"Return a single JSON object with exact keys: "
-        f'{{"question": "under 200 chars", "options": ["opt1", "opt2", "opt3", "opt4"], "correct": 0, "explanation": "under 160 chars"}}'
+        f'{{"question": "...", "options": ["opt1", "opt2", "opt3", "opt4"], "correct": 0, "explanation": "..."}}'
     )
     raw = ask_gemini(prompt, json_mode=True, temperature=0.95)
     data = parse_json_safe(raw)
 
-    q = str(data.get("question", "")).strip()[:250]
-    raw_opts = [str(o).strip()[:95] for o in data.get("options", []) if str(o).strip()]
+    q = str(data.get("question", "")).strip()[:255]
+    raw_opts = [str(o).strip()[:98] for o in data.get("options", []) if str(o).strip()]
     if not q or len(raw_opts) < 2:
         raise ValueError("Quiz question ya options adhure aaye")
     raw_corr = int(data.get("correct", 0))
@@ -716,7 +871,7 @@ def generate_and_send_quiz(target_chat_id, is_anonymous=False, topic_hint=""):
             corr = idx
             break
 
-    exp = str(data.get("explanation", "")).strip()[:190]
+    exp = str(data.get("explanation", "")).strip()[:195]
     bot.send_poll(
         target_chat_id,
         question=q,
@@ -731,33 +886,32 @@ def generate_and_send_quiz(target_chat_id, is_anonymous=False, topic_hint=""):
 
 
 def build_engaging_channel_post(topic_hint=""):
-    """2-step draft + chief-editor rewrite for admin /post command."""
     subject = topic_hint.strip() or random.choice(QUIZ_CATEGORIES)
+    live_ctx = ""
+    if _looks_like_live_query(subject):
+        live_ctx = fetch_quick_live_news_context(subject)
+    live_block = f"\nLive headlines for context:\n{live_ctx}\n" if live_ctx else ""
+
     draft_prompt = (
-        f"You are the lead writer for '@ObserveStatistics' (science, space, data & curiosity). "
-        f"Write a genuinely engaging bilingual Telegram channel post about: '{subject}'.\n\n"
+        f"You are the lead writer for '@ObserveStatistics' (viral X/Twitter-style science, space, India & global data channel). "
+        f"Write a creative, relatable bilingual Telegram post about: '{subject}'.\n{live_block}\n"
         f"QUALITY RULES:\n"
-        f"1. SCROLL-STOPPING HOOK: First line (`hook`, max ~150 chars) must spark intense curiosity — surprising contrast, counter-intuitive angle, or guess-first question. NO flat textbook openings like 'Did you know' or 'Today we explore'.\n"
-        f"2. ZERO-FRICTION FORMAT: Use crisp bullet points (•), vivid comparisons, or relatable framing in `body_en`. No fluff or robotic phrasing.\n"
-        f"3. CREDIBLE SOURCE: Attribute stats/facts cleanly to real institutions (NASA, ISRO, WHO, Our World in Data, etc.).\n"
-        f"4. FLEXIBLE LENGTH: No rigid word count! Keep quick facts punchy (~under 110 words in English works well), and go slightly deeper only if the topic genuinely warrants it. Zero filler.\n"
-        f"5. NATURAL BILINGUAL: Write `body_hi` in sharp, natural Hindi (Devanagari) — engaging, not a stiff literal translation.\n"
-        f"6. HASHTAGS: Provide 3 to 5 genuinely topic-specific hashtags (NO generic spam like #facts #viral #trending #knowledge).\n"
-        f"7. Return ONLY a JSON object with exact keys: "
-        f'{{"hook": "...", "body_en": "...", "body_hi": "...", "source": "...", "hashtags": ["#Tag1", "#Tag2", "#Tag3"]}}'
+        f"1. SCROLL-STOPPING HOOK: First line (`hook`, <=150 chars) with 1-2 tasteful emojis — surprising contrast, atrangi stat, or guess-first question. NO 'Did you know' openings.\n"
+        f"2. ENGAGING & EMOJIFIED: Use crisp bullet points (•) and natural context-appropriate emojis (don't spam!). Frame for India + Global curiosity.\n"
+        f"3. CREDIBLE SOURCE: Attribute stats/facts cleanly (NASA, ISRO, WHO, RBI, UN, Our World in Data, etc.).\n"
+        f"4. FLEXIBLE LENGTH: Punchy & sharp (~under 110 words English works well), deeper only if topic warrants it.\n"
+        f"5. NATURAL BILINGUAL: Write `body_hi` in natural Hindi (Devanagari) with English technical terms in brackets when helpful.\n"
+        f"6. HASHTAGS: 3-5 topic-specific hashtags (no generic spam like #facts #viral #trending).\n"
+        f"Return ONLY a JSON object with keys: hook, body_en, body_hi, source, hashtags."
     )
-    draft_raw = ask_gemini(draft_prompt, json_mode=True, temperature=0.85)
+    draft_raw = ask_gemini(draft_prompt, json_mode=True, temperature=0.88)
     draft = parse_json_safe(draft_raw)
 
     editor_prompt = (
         f"You are the strict Chief Editor of '@ObserveStatistics'. Review and sharpen this draft JSON:\n"
-        f"{json.dumps(draft, ensure_ascii=False)}\n\n"
-        f"CHECK & REWRITE IF NEEDED:\n"
-        f"- Make the `hook` genuinely scroll-stopping and curiosity-driven (<=150 chars, no 'Did you know' / generic opener).\n"
-        f"- Cut filler, keep crisp bullet/comparison readability, verify source attribution is credible.\n"
-        f"- Keep length flexible & substance-matched (tight for simple facts, clear depth only when needed).\n"
-        f"- Ensure `body_hi` sounds natural in Hindi (Devanagari).\n"
-        f"- Ensure 3-5 topic-specific hashtags (no #facts #viral #trending #knowledge spam).\n"
+        f"{json.dumps(draft, ensure_ascii=False)}\n"
+        f"Check hook punchiness, tasteful emojis, factual accuracy/source, natural Hindi (Devanagari) with English technical terms, "
+        f"flexible tight length, and 3-5 topic-specific hashtags. "
         f"Return ONLY the improved JSON object with keys: hook, body_en, body_hi, source, hashtags."
     )
     try:
@@ -778,44 +932,35 @@ def build_engaging_channel_post(topic_hint=""):
     )
 
 
-class HealthHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200)
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
-        self.end_headers()
-        self.wfile.write(b"Observer AI Live OK")
-
-    def do_HEAD(self):
-        self.send_response(200)
-        self.end_headers()
-
-    def log_message(self, format, *args):
-        return
-
-
-def start_health_server():
-    server = HTTPServer(("0.0.0.0", PORT), HealthHandler)
-    logger.info("Health server listening on 0.0.0.0:%s", PORT)
-    server.serve_forever()
-
-
 @bot.message_handler(commands=["start", "help"])
 def handle_start(message):
     sync_admin_menu(message)
+    logger.info("Command /start or /help from chat_id=%s", message.chat.id)
     welcome = (
-        "Namaste! Main Observer AI hoon (@ObserveStatistics ka assistant).\n\n"
-        "Aap mujhse seedhe koi bhi sawaal poochh sakte hain, ya commands / Menu button use karein:\n"
-        "• /quiz [topic] - Interactive Science, Math ya Space Quiz\n"
-        "• /fact [topic] - Ek verified rochak tathya\n"
+        "Namaste! Main Observer AI hoon (@ObserveStatistics ka assistant) 🤖📊\n\n"
+        "Aap mujhse seedhe koi bhi sawaal poochh sakte hain (live news, science, India/global stats!), ya commands use karein:\n"
+        "• /quiz [topic] - Bilingual Science, Math ya Space Quiz\n"
+        "• /fact [topic] - Ek verified atrangi/rochak tathya\n"
         "• /compare [A vs B] - Do cheezon ka data comparison\n"
-        "• /verify [claim] - Kisi bhi baat ya post ka fact-check\n"
-        "• /myth - Ek mashhoor myth aur uska asli sach\n"
+        "• /verify [claim] - Kisi bhi baat ya news ka fact-check\n"
+        "• /myth - Popular myth aur uska asli sach\n"
         "• /explain [topic] - Mushkil concept aasaan bhasha mein\n"
+        "• /latest - Channel ke recent posts dekhein\n"
         "• Koi bhi photo bhej kar uske facts verify karwayein!"
     )
     if is_admin(message) and message.chat.type == "private":
-        welcome += "\n\n🔑 Admin Menu active ho gaya hai! Apne special commands ke liye /admin bhejein."
+        welcome += "\n\n🔑 Admin Menu active ho gaya hai! Special commands ke liye /admin bhejein."
     safe_reply(message, welcome)
+
+
+@bot.message_handler(commands=["latest"])
+def handle_latest(message):
+    send_typing(message.chat.id)
+    mem = get_channel_memory_context(force_refresh=True)
+    if not mem:
+        safe_reply(message, "Abhi channel ke recent posts sync nahi ho paaye. @ObserveStatistics par seedhe check karein!")
+        return
+    safe_reply(message, f"📰 Recent posts on @ObserveStatistics:\n\n{mem}")
 
 
 @bot.message_handler(commands=["admin"])
@@ -826,10 +971,10 @@ def handle_admin_panel(message):
     sync_admin_menu(message)
     panel = (
         "🔑 Admin Control Panel (@ObserveStatistics)\n\n"
-        "• /post [topic] - Channel par bilingual HTML post bhejein\n"
-        "• /postquiz [topic] - Channel par clickable quiz poll bhejein\n"
+        "• /post [topic] - Channel par creative bilingual HTML post bhejein\n"
+        "• /postquiz [topic] - Channel par bilingual quiz poll bhejein\n"
         "• /postcard [topic] - Channel par 2-Bar Comparison Card image bhejein\n"
-        "• /status - Bot uptime, active users aur aaj ke stats dekhein\n"
+        "• /status - Bot uptime, search grounding & stats dekhein\n"
         "• /resetquota - Sabhi users ka aaj ka limit reset karein\n\n"
         "Tip: Aapke Telegram Menu button mein bhi yeh saare Admin commands add ho chuke hain."
     )
@@ -845,6 +990,7 @@ def handle_status(message):
     uptime = datetime.now(IST) - BOT_START_TIME
     hours, rem = divmod(int(uptime.total_seconds()), 3600)
     mins, _ = divmod(rem, 60)
+    search_state = "Active" if _SEARCH_GROUNDING_AVAILABLE else "RSS Fallback (Free Tier)"
     status_msg = (
         f"📊 Observer AI Status\n\n"
         f"• State: Live & Running\n"
@@ -852,6 +998,7 @@ def handle_status(message):
         f"• Date (IST): {usage_date}\n"
         f"• Active Users Today: {len(user_daily_usage)}\n"
         f"• Total Requests Today: {total_requests_today}\n"
+        f"• Live Search Grounding: {search_state}\n"
         f"• Models: {', '.join(MODELS)}"
     )
     safe_reply(message, status_msg)
@@ -875,12 +1022,12 @@ def handle_fact(message):
     topic = get_command_arg(message, "fact") or random.choice(QUIZ_CATEGORIES)
     lang_rule = get_user_region_hint(message.from_user)
     prompt = (
-        f"Share 1 surprising, 100% factually verified fact about '{topic}'. "
-        f"Start with a crisp curiosity hook, include a credible source if citing numbers. "
+        f"Share 1 surprising, atrangi, 100% factually verified fact about '{topic}'. "
+        f"Start with a crisp curiosity hook with 1 emoji and cite a credible source if citing numbers. "
         f"Reply directly in {lang_rule} without self-intro. Keep it punchy and clean, no markdown **."
     )
     try:
-        safe_reply(message, ask_gemini(prompt, temperature=0.9))
+        safe_reply(message, ask_gemini(prompt, temperature=0.9, use_search=_looks_like_live_query(topic)))
     except Exception as e:
         logger.exception("handle_fact failed: %s", e)
         safe_reply(message, format_gemini_user_error(e, message, "Abhi fact load nahi ho paaya, thodi der baad try karein."))
@@ -899,11 +1046,11 @@ def handle_compare(message):
     else:
         target = f"2-item statistical comparison in {random.choice(QUIZ_CATEGORIES)}"
     prompt = (
-        f"Give a crisp, 100% factually verified {target} with exact numbers and source. "
+        f"Give a crisp, 100% factually verified {target} with exact numbers, 1-2 relevant emojis, and source. "
         f"Reply directly in {lang_rule}. Keep it punchy and readable, no markdown **."
     )
     try:
-        safe_reply(message, ask_gemini(prompt, temperature=0.85))
+        safe_reply(message, ask_gemini(prompt, temperature=0.85, use_search=bool(topic)))
     except Exception as e:
         logger.exception("handle_compare failed: %s", e)
         safe_reply(message, format_gemini_user_error(e, message, "Comparison load karne mein dikkat aayi, thodi der baad try karein."))
@@ -919,7 +1066,7 @@ def handle_myth(message):
     lang_rule = get_user_region_hint(message.from_user)
     prompt = (
         f"Bust 1 widespread popular myth related to '{topic}' with 100% verified science/data. "
-        f"Format cleanly with 'Myth:' and 'Reality:' and cite a credible source. Reply in {lang_rule}. Keep it sharp, no markdown **."
+        f"Format cleanly with '❌ Myth:' and '✅ Reality:' and cite a credible source. Reply in {lang_rule}. Keep it sharp, no markdown **."
     )
     try:
         safe_reply(message, ask_gemini(prompt, temperature=0.9))
@@ -939,12 +1086,12 @@ def handle_explain(message):
         return
     send_typing(message.chat.id)
     prompt = (
-        f"Explain '{topic}' in super simple, clear terms with 1 everyday example. "
-        f"Reply in the exact same language/script as the topic text (if English, simple English; if Hinglish, Hinglish; if Hindi Devanagari, Devanagari). "
+        f"Explain '{topic}' in super simple, clear terms with 1 relatable Indian/everyday example and light tasteful emojis. "
+        f"Reply in the exact same language/script as the topic text (if English, simple English; if Hinglish, Hinglish; if Hindi Devanagari, Devanagari with English technical terms in brackets). "
         f"Keep it concise, engaging, and factually accurate, no markdown **."
     )
     try:
-        safe_reply(message, ask_gemini(prompt))
+        safe_reply(message, ask_gemini(prompt, use_search=_looks_like_live_query(topic)))
     except Exception as e:
         logger.exception("handle_explain failed: %s", e)
         safe_reply(message, format_gemini_user_error(e, message, "Abhi explain karne mein dikkat aayi, thodi der baad try karein."))
@@ -964,13 +1111,16 @@ def handle_verify(message):
         safe_reply(message, "Fact-check ke liye koi claim likhein (jaise: /verify Earth core is 5500C) ya kisi message par reply karke /verify bhejein.")
         return
     send_typing(message.chat.id)
+    live_ctx = ""
+    if not _SEARCH_GROUNDING_AVAILABLE and _looks_like_live_query(claim):
+        live_ctx = f"\nRecent live headlines for reference:\n{fetch_quick_live_news_context(claim)}\n"
     prompt = (
-        f"Fact-check this claim strictly using established scientific/statistical consensus:\n\"\"\"\n{claim}\n\"\"\"\n\n"
-        f"Start with Verdict (True / Mostly True / Misleading / False / Unverified), then give a 2-3 sentence explanation with exact numbers/source. "
-        f"Reply in the same language/script as the claim. Under 700 chars, no markdown **."
+        f"Fact-check this claim strictly using established scientific/statistical consensus (and current verified facts if relevant):\n\"\"\"\n{claim}\n\"\"\"\n{live_ctx}\n"
+        f"Start with Verdict (✅ True / 🟡 Mostly True / ⚠️ Misleading / ❌ False / ❓ Unverified), then give a 2-3 sentence explanation with exact numbers/source. "
+        f"Reply in the same language/script as the claim. Under 750 chars, no markdown **."
     )
     try:
-        safe_reply(message, ask_gemini(prompt))
+        safe_reply(message, ask_gemini(prompt, use_search=True))
     except Exception as e:
         logger.exception("handle_verify failed: %s", e)
         safe_reply(message, format_gemini_user_error(e, message, "Fact-check mein abhi dikkat aayi, thodi der baad try karein."))
@@ -983,6 +1133,7 @@ def handle_quiz(message):
         return
     send_typing(message.chat.id)
     topic = get_command_arg(message, "quiz")
+    logger.info("Command /quiz from chat_id=%s topic='%s'", message.chat.id, topic)
     try:
         generate_and_send_quiz(message.chat.id, is_anonymous=False, topic_hint=topic)
     except Exception as e:
@@ -1015,7 +1166,7 @@ def handle_admin_postquiz(message):
     topic = get_command_arg(message, "postquiz")
     try:
         generate_and_send_quiz(CHANNEL_ID, is_anonymous=True, topic_hint=topic)
-        safe_reply(message, f"✅ Quiz poll {CHANNEL_ID} par publish ho gaya!")
+        safe_reply(message, f"✅ Bilingual quiz poll {CHANNEL_ID} par publish ho gaya!")
     except Exception as e:
         logger.exception("handle_admin_postquiz failed: %s", e)
         safe_reply(message, f"Postquiz error: {e}")
@@ -1031,13 +1182,13 @@ def handle_admin_postcard(message):
     prompt = (
         f"Create 1 fresh, 100% factually verified 2-item statistical comparison card for '{topic}'. "
         f"Return a single JSON object with exact keys: "
-        f'{{"hook": "curiosity-driven bold headline <=120 chars, no Did you know", '
+        f'{{"hook": "curiosity-driven bold headline with 1 emoji <=120 chars, no Did you know", '
         f'"headline": "English card title max 45 chars", '
         f'"item1": "English label 1", "val1_str": "formatted number 1", "num1": 100, '
         f'"item2": "English label 2", "val2_str": "formatted number 2", "num2": 45, '
         f'"source": "NASA / ISRO / World Bank / UN / Our World in Data etc", '
-        f'"caption_en": "1-2 crisp sentences with surprising contrast", '
-        f'"caption_hi": "1-2 crisp natural sentences in Hindi (Devanagari)", '
+        f'"caption_en": "1-2 crisp sentences with surprising contrast and 1 emoji", '
+        f'"caption_hi": "1-2 crisp natural sentences in Hindi (Devanagari) with English technical terms if helpful", '
         f'"hashtags": ["#Tag1", "#Tag2", "#Tag3"]}}'
     )
     try:
@@ -1085,7 +1236,7 @@ def handle_photo(message):
             "Analyze this image carefully. If it contains claims, charts, news, or statistics, fact-check and explain them clearly with established scientific/statistical consensus and credible sources. "
             "If it is a general photo, briefly describe and share 1-2 accurate, useful insights. "
             f"User note: {user_caption or '(none)'}. "
-            "Reply in the same language/script as the user note (default: crisp English/Hinglish). Keep it concise, no markdown **."
+            "Reply in the same language/script as the user note (default: crisp English/Hinglish). Keep it concise with light tasteful emojis, no markdown **."
         )
         contents = [
             genai_types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg"),
@@ -1106,7 +1257,6 @@ def _should_reply_to_text(message):
         return False
     if message.chat.type == "private":
         return True
-    # In groups/supergroups, only answer when mentioned or replied to
     bot_tag = f"@{BOT_USERNAME.lower()}"
     if bot_tag in text.lower():
         return True
@@ -1130,17 +1280,19 @@ def handle_chat_message(message):
     if message.chat.type in ("group", "supergroup"):
         user_text = re.sub(rf"@{re.escape(BOT_USERNAME)}\b", "", user_text, flags=re.IGNORECASE).strip()
         if not user_text:
-            safe_reply(message, "Boliye! Main aapki kya madad kar sakta hoon?")
+            safe_reply(message, "Boliye! Main aapki kya madad kar sakta hoon? 😊")
             return
 
     chat_id = message.chat.id
-    logger.info(
-        "Chat message received (chat_id=%s, type=%s, len=%d)",
-        chat_id,
-        message.chat.type,
-        len(user_text),
-    )
+    logger.info("Chat message received (chat_id=%s, type=%s, len=%d)", chat_id, message.chat.type, len(user_text))
     send_typing(chat_id)
+
+    is_live = _looks_like_live_query(user_text)
+    live_ctx = ""
+    if is_live and not _SEARCH_GROUNDING_AVAILABLE:
+        live_headlines = fetch_quick_live_news_context(user_text)
+        if live_headlines:
+            live_ctx = f"\n\n[Live Google News India/World headlines for context]:\n{live_headlines}"
 
     history = chat_memory[chat_id]
     contents = []
@@ -1154,7 +1306,7 @@ def handle_chat_message(message):
     contents.append(
         genai_types.Content(
             role="user",
-            parts=[genai_types.Part.from_text(text=user_text)],
+            parts=[genai_types.Part.from_text(text=f"{user_text}{live_ctx}")],
         )
     )
 
@@ -1162,13 +1314,14 @@ def handle_chat_message(message):
         answer = ask_gemini(
             contents,
             temperature=0.7,
-            system_instruction=CHAT_SYSTEM_INSTRUCTION,
+            system_instruction=build_chat_system_instruction(),
+            use_search=is_live,
         )
         history.append({"role": "user", "text": user_text[:1500]})
         history.append({"role": "model", "text": answer[:2000]})
         chat_memory[chat_id] = history[-MAX_CHAT_HISTORY_MESSAGES:]
         safe_reply(message, answer)
-        logger.info("Chat reply sent (chat_id=%s, len=%d)", chat_id, len(answer))
+        logger.info("Chat reply sent (chat_id=%s, len=%d, live=%s)", chat_id, len(answer), is_live)
     except Exception as e:
         logger.exception("handle_chat_message failed (chat_id=%s): %s", chat_id, e)
         safe_reply(
@@ -1181,10 +1334,9 @@ def handle_chat_message(message):
         )
 
 
-def run_bot():
+def _bootstrap_telegram_metadata():
+    """Verify bot token, clear stale webhooks, and sync menu without blocking port binding."""
     global BOT_USERNAME, BOT_ID
-    logger.info("Starting Observer AI Bot (models=%s, port=%s)", MODELS, PORT)
-
     try:
         me = bot.get_me()
         BOT_ID = me.id
@@ -1194,7 +1346,6 @@ def run_bot():
     except Exception as e:
         logger.exception("Failed to verify Telegram bot identity (check TELEGRAM_BOT_TOKEN): %s", e)
 
-    # Prevent 409 Conflict if a webhook was previously attached to this token
     try:
         bot.remove_webhook(drop_pending_updates=False)
         logger.info("Cleared any existing Telegram webhook before polling.")
@@ -1202,15 +1353,24 @@ def run_bot():
         logger.warning("remove_webhook warning: %s", e)
 
     setup_default_menu()
-    threading.Thread(target=start_health_server, daemon=True).start()
 
-    logger.info("Entering Telegram polling loop...")
+
+def run_bot():
+    # Ensure health server is already listening before any network call
+    ensure_health_server_running()
+    logger.info("Starting Observer AI Bot (models=%s, port=%s)", MODELS, PORT)
+
+    # Run startup Telegram metadata checks cleanly
+    _bootstrap_telegram_metadata()
+
+    logger.info("Entering Telegram polling loop (allowed_updates=['message', 'edited_message'])...")
     while True:
         try:
             bot.infinity_polling(
                 skip_pending=True,
                 timeout=20,
                 long_polling_timeout=20,
+                allowed_updates=["message", "edited_message"],
                 logger_level=logging.WARNING,
             )
         except ApiTelegramException as e:

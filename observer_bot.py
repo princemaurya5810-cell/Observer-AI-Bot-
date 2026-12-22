@@ -6,6 +6,7 @@ import html
 import json
 import time
 import random
+import textwrap
 import logging
 import tempfile
 import traceback
@@ -30,7 +31,10 @@ logger = logging.getLogger("ObserveStatsAutoBot")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 HISTORY_FILE = os.path.join(BASE_DIR, "observer_history.json")
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+GEMINI_API_KEY = (
+    os.environ.get("GEMINI_API_KEY", "").strip()
+    or os.environ.get("GOOGLE_API_KEY", "").strip()
+)
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 FORCE_SLOT = os.environ.get("FORCE_SLOT", "").strip().lower()
 
@@ -45,12 +49,13 @@ MODELS = _env_models if _env_models else DEFAULT_MODELS
 
 GEMINI_TIMEOUT_MS = 60_000
 MAX_GEN_ATTEMPTS = 3
+_SEARCH_GROUNDING_AVAILABLE = True
 
 BANNED_HASHTAGS = {
     "facts", "fact", "viral", "trending", "knowledge", "daily", "interesting",
     "factoftheday", "amazing", "fyp", "explore", "didyouknow", "follow",
-    "share", "like", "subscribe", "india", "world", "news", "post", "info",
-    "reels", "shorts", "motivation", "life",
+    "share", "like", "subscribe", "news", "post", "info", "reels", "shorts",
+    "motivation", "life",
 }
 
 STOPWORDS = {
@@ -68,7 +73,7 @@ OLD_TIMESTAMP_KEY_RE = re.compile(
 )
 
 if not GEMINI_API_KEY or not TELEGRAM_BOT_TOKEN:
-    logger.critical("Missing GEMINI_API_KEY or TELEGRAM_BOT_TOKEN in environment/GitHub Secrets!")
+    logger.critical("Missing GEMINI_API_KEY (or GOOGLE_API_KEY) or TELEGRAM_BOT_TOKEN!")
     raise RuntimeError("Missing GEMINI_API_KEY or TELEGRAM_BOT_TOKEN in GitHub Secrets!")
 
 client = genai.Client(
@@ -81,6 +86,7 @@ SOURCE_FEEDS = {
     "science": [
         ("ScienceDaily", "https://www.sciencedaily.com/rss/all.xml"),
         ("Phys.org", "https://phys.org/rss-feed/breaking/"),
+        ("Google News Science", "https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=en-IN&gl=IN&ceid=IN:en"),
     ],
     "space": [
         ("NASA", "https://www.nasa.gov/rss/dyn/breaking_news.rss"),
@@ -89,58 +95,145 @@ SOURCE_FEEDS = {
     "tech": [
         ("MIT Tech Review", "https://www.technologyreview.com/feed/"),
         ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/technology-lab"),
+        ("Google News Tech IN", "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=en-IN&gl=IN&ceid=IN:en"),
     ],
     "world": [
         ("Our World in Data", "https://ourworldindata.org/atom.xml"),
         ("BBC Science", "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"),
     ],
+    "live": [
+        ("Google News India", "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en"),
+        ("Google News World", "https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-IN&gl=IN&ceid=IN:en"),
+        ("Google News Business IN", "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=en-IN&gl=IN&ceid=IN:en"),
+        ("Google News Science IN", "https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=en-IN&gl=IN&ceid=IN:en"),
+    ],
 }
 
 COMPARISON_THEMES = [
-    "Space & Astronomy (stars, moons, spacecraft speeds, or exoplanets)",
-    "World Geography & Oceans (deepest trenches, longest rivers, or mountains)",
-    "Global Economy & Infrastructure (GDP, railways, renewable energy, or internet)",
-    "Physics & Speeds (light, sound, rockets, or maglev trains)",
-    "Human Biology & Nature (brain, heart, animal speeds, or giant trees)",
-    "Technology & Computing (supercomputers, batteries, satellites, or AI data)",
-    "Climate & Energy (solar vs coal, glaciers, rainfall extremes, or forest cover)",
-    "History & Engineering (ancient megastructures, bridges, canals, or telescopes)",
+    "India vs Global infrastructure (railways, UPI/digital payments, metro networks, or renewable power)",
+    "Space & Astronomy (stars, moons, ISRO vs NASA mission budgets, spacecraft speeds, or exoplanets)",
+    "World Geography & Oceans (deepest trenches, longest rivers, deserts, or mega-cities)",
+    "Global Economy & Tech (GDP per capita, submarine cables, semiconductor capacity, or EV adoption)",
+    "Physics & Extremes (light vs sound, rockets vs maglev trains, or lightning vs nuclear output)",
+    "Human Biology & Nature (brain energy, heart output, animal speeds, or giant trees)",
+]
+
+RANKING_THEMES = [
+    "Top 5 countries by renewable energy / solar capacity / metro rail length",
+    "Top 5 fastest objects, animals, spacecraft, or trains ever recorded",
+    "Top 5 most populated cities, busiest airports, or largest ports in the world",
+    "Top 5 languages by native speakers, internet users, or smartphone users",
+    "Top 5 countries by scientific papers, space launches, or EV sales",
+    "Top 5 deepest ocean points, tallest peaks, or longest river basins",
+]
+
+SPOTLIGHT_THEMES = [
+    "One shocking number about India's UPI, railways, population, or ISRO efficiency",
+    "One mind-bending space or physics number that breaks human intuition",
+    "One eye-opening global economy, internet, AI, or energy statistic",
+    "One wild biology, human body, or Earth science number",
+    "One surprising everyday consumer/time/food statistic (X/Twitter viral style)",
+]
+
+INDIA_WORLD_THEMES = [
+    "Digital payments (India UPI vs global card/cash transactions)",
+    "Space exploration (ISRO cost efficiency vs global missions)",
+    "Demographics & youth (India median age / workforce vs world/Japan/China/US)",
+    "Food, tea, milk, or spice production (India share of global output)",
+    "Mobile data cost, internet users, or smartphone adoption (India vs global average)",
+    "Renewable energy / solar growth or rail network density (India vs global)",
+    "Cinema / YouTube / creator economy scale (India vs US / world)",
+]
+
+ATRANGI_THEMES = [
+    "Quirky, unexpected correlations or bizarre verified stats (like X/Twitter viral stats pages)",
+    "Scale comparisons that break your brain (time, money, distance, population)",
+    "Weird but true everyday statistics about sleep, commuting, phones, coffee/chai, or food",
+    "Shocking geography illusions or map distortions (true country sizes, timezones, coastlines)",
+    "Counter-intuitive math/probability twists in real life (sports, birthdays, traffic, flights)",
 ]
 
 QUIZ_THEMES = [
     "Physics & Everyday Science",
-    "Space & Astrophysics",
+    "Space, ISRO & Astrophysics",
     "Mathematics & Probability Paradox",
-    "World Geography & Earth Science",
+    "World & India Geography / Earth Science",
     "Human Biology & Chemistry",
-    "Global Statistics & Technology",
-    "Scientific History & Inventions",
+    "Global & India Statistics / Economy",
+    "Technology, Internet & Inventions",
     "Oceanography & Extreme Nature",
 ]
 
 SLOT_FALLBACK_TAGS = {
+    "comparison_card": ["DataComparison", "Statistics", "ObserveStatistics"],
+    "ranking_card": ["Top5Data", "GlobalRankings", "ObserveStatistics"],
+    "spotlight_card": ["MindBlowingStat", "DataInsights", "ObserveStatistics"],
+    "india_vs_world_card": ["IndiaVsWorld", "GlobalData", "ObserveStatistics"],
+    "live_trend": ["CurrentAffairs", "LiveData", "ObserveStatistics"],
+    "atrangi_stat": ["WeirdStats", "DataCuriosity", "ObserveStatistics"],
+    "science_space": ["Science", "Space", "ObserveStatistics"],
+    "engagement_post": ["ThinkAboutThis", "DataInsights", "ObserveStatistics"],
+    "stat_ranking_card": ["GlobalRankings", "Statistics", "ObserveStatistics"],
     "science_fact": ["Science", "Discovery", "ObserveStatistics"],
     "space_update": ["Space", "Astronomy", "ObserveStatistics"],
     "tech_ai_news": ["Technology", "AI", "ObserveStatistics"],
     "world_data": ["GlobalData", "WorldStats", "ObserveStatistics"],
     "daily_digest": ["ScienceDigest", "DataInsights", "ObserveStatistics"],
     "history_today": ["ScienceHistory", "OnThisDay", "ObserveStatistics"],
-    "comparison_card": ["DataComparison", "Statistics", "ObserveStatistics"],
-    "stat_ranking_card": ["GlobalRankings", "Statistics", "ObserveStatistics"],
 }
 
-SCHEDULE = [
-    ("07:30", "stat_ranking_card"),
-    ("09:00", "science_fact"),
-    ("10:30", "comparison_card"),
-    ("12:00", "history_today"),
-    ("13:30", "space_update"),
-    ("15:30", "tech_ai_news"),
-    ("17:00", "poll_quiz"),
-    ("19:00", "math_paradox"),
-    ("20:30", "world_data"),
-    ("22:00", "daily_digest"),
+# Fixed 10 IST posting times per day — formats are dynamically shuffled every day!
+SLOT_TIMES = [
+    "07:30",
+    "09:00",
+    "10:30",
+    "12:00",
+    "13:30",
+    "15:30",
+    "17:00",
+    "19:00",
+    "20:30",
+    "22:00",
 ]
+
+# Balanced 10-post daily pool (4 visual cards, 2 bilingual quizzes, 4 varied text posts)
+DAILY_FORMAT_POOL = [
+    "comparison_card",
+    "ranking_card",
+    "spotlight_card",
+    "india_vs_world_card",
+    "poll_quiz",
+    "math_paradox",
+    "live_trend",
+    "atrangi_stat",
+    "science_space",
+    "engagement_post",
+]
+
+IMAGE_FORMATS = {"comparison_card", "ranking_card", "spotlight_card", "india_vs_world_card", "stat_ranking_card"}
+QUIZ_FORMATS = {"poll_quiz", "math_paradox"}
+
+
+def get_daily_schedule(today_str):
+    """Deterministically shuffle the 10 formats for `today_str`, avoiding adjacent duplicates of quizzes."""
+    rng = random.Random(f"{today_str}-observe-statistics-v2")
+    pool = list(DAILY_FORMAT_POOL)
+    for _ in range(25):
+        rng.shuffle(pool)
+        # Keep quizzes separated and avoid 3 image cards in a row
+        bad = False
+        for i in range(len(pool) - 1):
+            if pool[i] in QUIZ_FORMATS and pool[i + 1] in QUIZ_FORMATS:
+                bad = True
+                break
+        if not bad:
+            for i in range(len(pool) - 2):
+                if pool[i] in IMAGE_FORMATS and pool[i + 1] in IMAGE_FORMATS and pool[i + 2] in IMAGE_FORMATS:
+                    bad = True
+                    break
+        if not bad:
+            break
+    return list(zip(SLOT_TIMES, pool))
 
 
 def _ensure_list(val):
@@ -189,7 +282,6 @@ def is_duplicate_topic(state, topic_key, headline="", rss_url=""):
         if norm_url in existing_urls:
             return True, f"exact rss_url match: '{norm_url}'"
 
-    # Check token overlap (Jaccard similarity) against past headlines & semantic keys
     cand_tokens = extract_tokens(f"{topic_key} {headline}")
     if len(cand_tokens) >= 2:
         past_texts = [k for k in state.get("used_topics", []) if is_meaningful_topic_key(k)] + list(
@@ -203,7 +295,6 @@ def is_duplicate_topic(state, topic_key, headline="", rss_url=""):
             union = len(cand_tokens | past_tokens)
             if union > 0 and (overlap / union) >= 0.55:
                 return True, f"high topic overlap ({overlap}/{union}) with '{past}'"
-            # Also catch prefix-truncated historical keys (e.g. rogue_plane vs rogue_planet)
             past_norm = normalize_key(past)
             if norm_key and past_norm and len(past_norm) >= 24 and norm_key.startswith(past_norm):
                 return True, f"matches legacy truncated key '{past_norm}'"
@@ -211,19 +302,35 @@ def is_duplicate_topic(state, topic_key, headline="", rss_url=""):
     return False, ""
 
 
-def record_used_topic(state, topic_key, headline="", rss_url=""):
+def record_used_topic(state, topic_key, headline="", rss_url="", fmt="", source="", slot_time=""):
     clean_key = normalize_key(topic_key or headline)
     if clean_key:
         state["used_topics"].append(clean_key)
-        state["used_topics"] = _dedupe_preserve_order(state["used_topics"])[-150:]
-    clean_head = str(headline or "").strip()[:180]
+        state["used_topics"] = _dedupe_preserve_order(state["used_topics"])[-160:]
+    clean_head = str(headline or "").strip()[:200]
     if clean_head:
         state["used_headlines"].append(clean_head)
-        state["used_headlines"] = _dedupe_preserve_order(state["used_headlines"])[-150:]
+        state["used_headlines"] = _dedupe_preserve_order(state["used_headlines"])[-160:]
     clean_url = str(rss_url or "").strip()
     if clean_url:
         state["used_rss_urls"].append(clean_url)
-        state["used_rss_urls"] = _dedupe_preserve_order(state["used_rss_urls"])[-150:]
+        state["used_rss_urls"] = _dedupe_preserve_order(state["used_rss_urls"])[-160:]
+
+    # Save structured post memory so live_bot.py can learn from channel posts
+    recent = state.get("recent_posts")
+    if not isinstance(recent, list):
+        recent = []
+    recent.append(
+        {
+            "date": datetime.now(IST).strftime("%Y-%m-%d"),
+            "slot": slot_time or datetime.now(IST).strftime("%H:%M"),
+            "format": fmt,
+            "topic_key": clean_key,
+            "headline": clean_head,
+            "source": str(source or "").strip()[:80],
+        }
+    )
+    state["recent_posts"] = recent[-25:]
 
 
 def load_state():
@@ -232,20 +339,23 @@ def load_state():
         "used_topics": [],
         "used_headlines": [],
         "used_rss_urls": [],
+        "recent_posts": [],
     }
     if not os.path.exists(HISTORY_FILE):
-        logger.warning("History file not found at %s; starting with empty state.", HISTORY_FILE)
+        logger.warning("History file not found at %s; starting empty.", HISTORY_FILE)
         return default_state
     try:
         with open(HISTORY_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
         if not isinstance(data, dict):
             raise ValueError("Top-level JSON value must be an object")
+        recent_posts = data.get("recent_posts") if isinstance(data.get("recent_posts"), list) else []
         return {
             "posted_slots": _dedupe_preserve_order(_ensure_list(data.get("posted_slots"))),
             "used_topics": _dedupe_preserve_order(_ensure_list(data.get("used_topics"))),
             "used_headlines": _dedupe_preserve_order(_ensure_list(data.get("used_headlines"))),
             "used_rss_urls": _dedupe_preserve_order(_ensure_list(data.get("used_rss_urls"))),
+            "recent_posts": [p for p in recent_posts if isinstance(p, dict)][-25:],
         }
     except Exception as e:
         backup_path = f"{HISTORY_FILE}.corrupt.{int(time.time())}"
@@ -258,11 +368,13 @@ def load_state():
 
 
 def save_state(state):
+    recent_posts = state.get("recent_posts") if isinstance(state.get("recent_posts"), list) else []
     clean_state = {
-        "posted_slots": _dedupe_preserve_order(_ensure_list(state.get("posted_slots")))[-80:],
-        "used_topics": _dedupe_preserve_order(_ensure_list(state.get("used_topics")))[-150:],
-        "used_headlines": _dedupe_preserve_order(_ensure_list(state.get("used_headlines")))[-150:],
-        "used_rss_urls": _dedupe_preserve_order(_ensure_list(state.get("used_rss_urls")))[-150:],
+        "posted_slots": _dedupe_preserve_order(_ensure_list(state.get("posted_slots")))[-100:],
+        "used_topics": _dedupe_preserve_order(_ensure_list(state.get("used_topics")))[-160:],
+        "used_headlines": _dedupe_preserve_order(_ensure_list(state.get("used_headlines")))[-160:],
+        "used_rss_urls": _dedupe_preserve_order(_ensure_list(state.get("used_rss_urls")))[-160:],
+        "recent_posts": [p for p in recent_posts if isinstance(p, dict)][-25:],
     }
     dir_name = os.path.dirname(HISTORY_FILE) or "."
     fd, tmp_path = tempfile.mkstemp(prefix=".observer_history_", suffix=".tmp", dir=dir_name)
@@ -373,7 +485,7 @@ def clean_hashtags(raw_tags, fallback_tags=None):
     return result[:5]
 
 
-def format_safe_html_post(hook, body_en, body_hi, source, hashtags, slot_type="science_fact", max_len=4000):
+def format_safe_html_post(hook, body_en, body_hi, source, hashtags, slot_type="science_space", max_len=4000):
     hook_clean = clean_text(hook).replace("\n", " ").strip()
     en_clean = clean_text(body_en)
     hi_clean = clean_text(body_hi)
@@ -389,7 +501,7 @@ def format_safe_html_post(hook, body_en, body_hi, source, hashtags, slot_type="s
     if hi_clean:
         parts.append(escape_html(hi_clean))
     if src_clean:
-        parts.append(f"<i>Source: {escape_html(src_clean)}</i>")
+        parts.append(f"<i>📌 Source: {escape_html(src_clean)}</i>")
 
     footer = f"{' '.join(tags)}\n{BOT_SIGNATURE}" if tags else BOT_SIGNATURE
     body = "\n\n".join(parts)
@@ -414,17 +526,9 @@ def safe_send_html_message(chat_id, text, parse_mode="HTML"):
     try:
         return bot.send_message(chat_id, prepared, parse_mode=parse_mode, disable_web_page_preview=True)
     except ApiTelegramException as e:
-        logger.error(
-            "Telegram send_message failed (chat_id=%s, code=%s, parse_mode=%s): %s",
-            chat_id,
-            e.error_code,
-            parse_mode,
-            e.description,
-        )
+        logger.error("Telegram send_message failed (code=%s, parse_mode=%s): %s", e.error_code, parse_mode, e.description)
         if parse_mode == "HTML" and e.error_code == 400:
-            plain = strip_html_tags(prepared)[:4000]
-            logger.warning("Retrying channel message as plain text after HTML error.")
-            return bot.send_message(chat_id, plain, disable_web_page_preview=True)
+            return bot.send_message(chat_id, strip_html_tags(prepared)[:4000], disable_web_page_preview=True)
         raise
 
 
@@ -434,18 +538,10 @@ def safe_send_html_photo(chat_id, img_buf, caption, parse_mode="HTML"):
         img_buf.seek(0)
         return bot.send_photo(chat_id, img_buf, caption=prepared, parse_mode=parse_mode)
     except ApiTelegramException as e:
-        logger.error(
-            "Telegram send_photo failed (chat_id=%s, code=%s, parse_mode=%s): %s",
-            chat_id,
-            e.error_code,
-            parse_mode,
-            e.description,
-        )
+        logger.error("Telegram send_photo failed (code=%s, parse_mode=%s): %s", e.error_code, parse_mode, e.description)
         if parse_mode == "HTML" and e.error_code == 400:
             img_buf.seek(0)
-            plain = strip_html_tags(prepared)[:1020]
-            logger.warning("Retrying photo caption as plain text after HTML error.")
-            return bot.send_photo(chat_id, img_buf, caption=plain)
+            return bot.send_photo(chat_id, img_buf, caption=strip_html_tags(prepared)[:1020])
         raise
 
 
@@ -469,45 +565,51 @@ def safe_float(val):
     return float(cleaned) if cleaned else 1.0
 
 
+def _ascii_safe(text, fallback=""):
+    """Keep text crisp and box-free for DejaVu/Liberation Latin fonts in Pillow images."""
+    s = str(text or "")
+    s = s.replace("—", "-").replace("–", "-").replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"').replace("₹", "Rs.")
+    cleaned = "".join(ch for ch in s if 32 <= ord(ch) <= 126 or ch in ("°", "%", "×", "÷", "±", "•", "₹", "€", "£", "→", "≥", "≤"))
+    # Avoid rendering unsupported rupee/arrow glyphs if needed
+    cleaned = cleaned.replace("₹", "Rs.").replace("×", "x")
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned or fallback
+
+
 def _extract_gemini_text(resp, model_name):
     if resp is None:
-        logger.warning("Gemini model=%s returned None.", model_name)
         return None, "empty_response"
-
     prompt_fb = getattr(resp, "prompt_feedback", None)
-    if prompt_fb:
-        block_reason = getattr(prompt_fb, "block_reason", None)
-        if block_reason:
-            logger.warning("Gemini model=%s blocked prompt: %s", model_name, block_reason)
-            return None, f"blocked:{block_reason}"
-
+    if prompt_fb and getattr(prompt_fb, "block_reason", None):
+        return None, f"blocked:{prompt_fb.block_reason}"
     candidates = getattr(resp, "candidates", None) or []
     finish_reason = getattr(candidates[0], "finish_reason", None) if candidates else None
-
     try:
         text = resp.text
     except ValueError as ve:
         logger.warning("Gemini model=%s resp.text ValueError (finish_reason=%s): %s", model_name, finish_reason, ve)
         return None, f"finish_reason:{finish_reason}"
-
     if text and text.strip():
         return text.strip(), None
-
-    logger.warning("Gemini model=%s returned empty text (finish_reason=%s).", model_name, finish_reason)
     return None, f"empty_or_finish:{finish_reason}"
 
 
-def ask_gemini(prompt, json_mode=False, temperature=None, max_retries_per_model=2):
-    cfg_kwargs = {}
-    if json_mode:
-        cfg_kwargs["response_mime_type"] = "application/json"
-    if temperature is not None:
-        cfg_kwargs["temperature"] = temperature
-    config = types.GenerateContentConfig(**cfg_kwargs) if cfg_kwargs else None
+def ask_gemini(prompt, json_mode=False, temperature=None, use_search=False, max_retries_per_model=2):
+    global _SEARCH_GROUNDING_AVAILABLE
+    want_search = use_search and not json_mode and _SEARCH_GROUNDING_AVAILABLE
 
     last_err = None
     for model_name in MODELS:
         for attempt in range(1, max_retries_per_model + 1):
+            cfg_kwargs = {}
+            if json_mode:
+                cfg_kwargs["response_mime_type"] = "application/json"
+            if temperature is not None:
+                cfg_kwargs["temperature"] = temperature
+            if want_search:
+                cfg_kwargs["tools"] = [types.Tool(google_search=types.GoogleSearch())]
+            config = types.GenerateContentConfig(**cfg_kwargs) if cfg_kwargs else None
+
             try:
                 resp = client.models.generate_content(
                     model=model_name,
@@ -525,16 +627,24 @@ def ask_gemini(prompt, json_mode=False, temperature=None, max_retries_per_model=
             except Exception as e:
                 last_err = e
                 err_str = str(e).upper()
+                if want_search and any(
+                    tok in err_str
+                    for tok in ("GOOGLE_SEARCH", "GROUNDING", "TOOL", "NOT SUPPORTED", "BILLING", "PERMISSION_DENIED", "FAILED_PRECONDITION")
+                ):
+                    logger.warning("Google Search Grounding unavailable on this API key tier; using RSS live feeds instead: %s", e)
+                    _SEARCH_GROUNDING_AVAILABLE = False
+                    want_search = False
+                    continue
                 is_transient = any(
                     tok in err_str
                     for tok in ("429", "503", "500", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "DEADLINE", "TIMEOUT")
                 )
                 logger.warning(
-                    "Gemini failed (model=%s, attempt=%d/%d, transient=%s): %s",
+                    "Gemini failed (model=%s, attempt=%d/%d, search=%s): %s",
                     model_name,
                     attempt,
                     max_retries_per_model,
-                    is_transient,
+                    want_search,
                     e,
                 )
                 if is_transient and attempt < max_retries_per_model:
@@ -544,7 +654,7 @@ def ask_gemini(prompt, json_mode=False, temperature=None, max_retries_per_model=
     raise RuntimeError(f"Gemini failed across models {MODELS}: {last_err}")
 
 
-def fetch_rss_items(category, state, limit=6):
+def fetch_rss_items(category, state, limit=7):
     candidates = []
     feeds = list(SOURCE_FEEDS.get(category, []))
     random.shuffle(feeds)
@@ -555,7 +665,7 @@ def fetch_rss_items(category, state, limit=6):
             resp = requests.get(
                 url,
                 timeout=12,
-                headers={"User-Agent": "ObserveStatisticsBot/2.0 (+https://t.me/ObserveStatistics)"},
+                headers={"User-Agent": "ObserveStatisticsBot/2.5 (+https://t.me/ObserveStatistics)"},
             )
             resp.raise_for_status()
             feed = feedparser.parse(resp.content)
@@ -572,9 +682,7 @@ def fetch_rss_items(category, state, limit=6):
                 raw_summary = getattr(entry, "summary", "") or getattr(entry, "description", "")
                 summary = re.sub(r"<[^>]+>", " ", raw_summary)
                 summary = re.sub(r"\s+", " ", html.unescape(summary)).strip()[:280]
-                candidates.append(
-                    f"- [{source_name}] {title}\n  Summary: {summary}\n  URL: {link}"
-                )
+                candidates.append(f"- [{source_name}] {title}\n  Summary: {summary}\n  URL: {link}")
                 if len(candidates) >= limit * 2:
                     break
         except Exception as e:
@@ -583,6 +691,27 @@ def fetch_rss_items(category, state, limit=6):
 
     random.shuffle(candidates)
     return "\n".join(candidates[:limit])
+
+
+def fetch_live_research_brief(topic_area, state):
+    """Step-0 live research using Google Search Grounding (auto-falls back to free RSS if unavailable)."""
+    today_str = datetime.now(IST).strftime("%d %B %Y")
+    avoid = build_avoid_summary(state, limit=20)
+    if _SEARCH_GROUNDING_AVAILABLE:
+        prompt = (
+            f"Today is {today_str}. Find 1 genuinely fascinating, verified, trending statistic, discovery, or major current event "
+            f"relevant to India or the world in: {topic_area}. "
+            f"Avoid these already-covered topics: [{avoid}]. "
+            f"Return a tight factual brief (5-7 lines) with exact numbers, date, and credible source name."
+        )
+        try:
+            brief = ask_gemini(prompt, temperature=0.5, use_search=True, max_retries_per_model=1)
+            if brief:
+                logger.info("Live Google Search brief collected (%d chars).", len(brief))
+                return brief
+        except Exception as e:
+            logger.warning("Live Google Search brief failed, falling back to RSS: %s", e)
+    return ""
 
 
 def build_avoid_summary(state, extra_rejected=None, limit=40):
@@ -605,50 +734,230 @@ def load_font(size, bold=False):
     return ImageFont.load_default()
 
 
-def create_comparison_card(headline, item1, val1_str, num1, item2, val2_str, num2, source_text):
-    W, H = 1080, 640
-    img = Image.new("RGB", (W, H), "#090E1A")
+def _base_card(W=1080, H=680, badge_text="OBSERVE STATISTICS", accent="#38BDF8"):
+    img = Image.new("RGB", (W, H), "#070B14")
     draw = ImageDraw.Draw(img)
-
     for x in range(0, W, 60):
-        draw.line([(x, 0), (x, H)], fill="#10182B", width=1)
+        draw.line([(x, 0), (x, H)], fill="#0F172A", width=1)
     for y in range(0, H, 60):
-        draw.line([(0, y), (W, y)], fill="#10182B", width=1)
+        draw.line([(0, y), (W, y)], fill="#0F172A", width=1)
 
-    draw.rounded_rectangle([36, 32, W - 36, H - 32], radius=24, outline="#1E293B", width=2)
+    draw.rounded_rectangle([32, 28, W - 32, H - 28], radius=26, fill="#0B1120", outline="#1E293B", width=2)
+    # Top accent stripe
+    draw.rounded_rectangle([72, 28, 280, 35], radius=4, fill=accent)
 
-    f_tag = load_font(22, bold=True)
+    f_badge = load_font(19, bold=True)
+    badge = _ascii_safe(badge_text, "OBSERVE STATISTICS")
+    bbox = draw.textbbox((0, 0), badge, font=f_badge)
+    bw = bbox[2] - bbox[0] + 36
+    draw.rounded_rectangle([72, 58, 72 + bw, 98], radius=12, fill="#111C33", outline=accent, width=2)
+    draw.text((90, 67), badge, fill=accent, font=f_badge)
+    return img, draw
+
+
+def _card_footer(draw, W, H, source_text, accent="#38BDF8"):
+    f_foot = load_font(19, bold=False)
+    f_brand = load_font(20, bold=True)
+    draw.line([(72, H - 96), (W - 72, H - 96)], fill="#1E293B", width=2)
+    src = _ascii_safe(source_text, "Verified Data")[:52]
+    draw.text((72, H - 72), f"Source: {src}", fill="#94A3B8", font=f_foot)
+    draw.text((W - 72, H - 72), "@ObserveStatistics", fill=accent, font=f_brand, anchor="ra")
+
+
+def create_comparison_card(headline, item1, val1_str, num1, item2, val2_str, num2, source_text, subtitle=""):
+    W, H = 1080, 680
+    img, draw = _base_card(W, H, "DATA COMPARISON  |  A vs B", "#38BDF8")
+
     f_head = load_font(36, bold=True)
-    f_label = load_font(27, bold=True)
+    f_sub = load_font(21, bold=False)
+    f_label = load_font(26, bold=True)
     f_val = load_font(32, bold=True)
-    f_foot = load_font(20, bold=False)
 
-    draw.text((72, 62), "OBSERVE STATISTICS  |  DATA COMPARISON", fill="#38BDF8", font=f_tag)
-    draw.text((72, 112), headline[:48], fill="#F8FAFC", font=f_head)
+    title_lines = textwrap.wrap(_ascii_safe(headline), width=38)[:2]
+    y = 122
+    for line in title_lines:
+        draw.text((72, y), line, fill="#F8FAFC", font=f_head)
+        y += 44
+    if subtitle:
+        draw.text((72, y + 4), _ascii_safe(subtitle)[:72], fill="#94A3B8", font=f_sub)
+        y += 34
 
-    n1 = abs(safe_float(num1))
-    n2 = abs(safe_float(num2))
+    n1 = max(abs(safe_float(num1)), 0.0)
+    n2 = max(abs(safe_float(num2)), 0.0)
     max_val = max(n1, n2, 1.0)
-    bar_max_w = 936
-    w1 = max(int((n1 / max_val) * bar_max_w), 40)
-    w2 = max(int((n2 / max_val) * bar_max_w), 40)
+    bar_max_w = W - 144
+    w1 = max(int((n1 / max_val) * bar_max_w), 48)
+    w2 = max(int((n2 / max_val) * bar_max_w), 48)
 
-    # Bar 1
-    draw.text((72, 210), item1[:34], fill="#CBD5E1", font=f_label)
-    draw.text((W - 72, 210), val1_str[:20], fill="#38BDF8", font=f_val, anchor="ra")
-    draw.rounded_rectangle([72, 256, 72 + bar_max_w, 312], radius=14, fill="#111827")
-    draw.rounded_rectangle([72, 256, 72 + w1, 312], radius=14, fill="#0EA5E9")
+    bar1_y = max(y + 38, 255)
+    draw.text((72, bar1_y), _ascii_safe(item1)[:34], fill="#E2E8F0", font=f_label)
+    draw.text((W - 72, bar1_y - 4), _ascii_safe(val1_str)[:20], fill="#38BDF8", font=f_val, anchor="ra")
+    draw.rounded_rectangle([72, bar1_y + 44, 72 + bar_max_w, bar1_y + 104], radius=16, fill="#111827")
+    draw.rounded_rectangle([72, bar1_y + 44, 72 + w1, bar1_y + 104], radius=16, fill="#0EA5E9")
 
-    # Bar 2
-    draw.text((72, 365), item2[:34], fill="#CBD5E1", font=f_label)
-    draw.text((W - 72, 365), val2_str[:20], fill="#F59E0B", font=f_val, anchor="ra")
-    draw.rounded_rectangle([72, 411, 72 + bar_max_w, 467], radius=14, fill="#111827")
-    draw.rounded_rectangle([72, 411, 72 + w2, 467], radius=14, fill="#F59E0B")
+    bar2_y = bar1_y + 148
+    draw.text((72, bar2_y), _ascii_safe(item2)[:34], fill="#E2E8F0", font=f_label)
+    draw.text((W - 72, bar2_y - 4), _ascii_safe(val2_str)[:20], fill="#F59E0B", font=f_val, anchor="ra")
+    draw.rounded_rectangle([72, bar2_y + 44, 72 + bar_max_w, bar2_y + 104], radius=16, fill="#111827")
+    draw.rounded_rectangle([72, bar2_y + 44, 72 + w2, bar2_y + 104], radius=16, fill="#F59E0B")
 
-    draw.line([(72, 535), (W - 72, 535)], fill="#1E293B", width=2)
-    draw.text((72, 558), f"Source: {source_text[:45]}", fill="#94A3B8", font=f_foot)
-    draw.text((W - 72, 558), "@ObserveStatistics", fill="#38BDF8", font=f_foot, anchor="ra")
+    _card_footer(draw, W, H, source_text, "#38BDF8")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return buf
 
+
+def create_ranking_card(headline, items, source_text, subtitle=""):
+    """Top-5 horizontal leaderboard infographic card."""
+    W, H = 1080, 760
+    img, draw = _base_card(W, H, "TOP 5 RANKING  |  LEADERBOARD", "#A78BFA")
+
+    f_head = load_font(35, bold=True)
+    f_sub = load_font(20, bold=False)
+    f_rank = load_font(22, bold=True)
+    f_label = load_font(23, bold=True)
+    f_val = load_font(23, bold=True)
+
+    title_lines = textwrap.wrap(_ascii_safe(headline), width=40)[:2]
+    y = 118
+    for line in title_lines:
+        draw.text((72, y), line, fill="#F8FAFC", font=f_head)
+        y += 42
+    if subtitle:
+        draw.text((72, y + 2), _ascii_safe(subtitle)[:76], fill="#94A3B8", font=f_sub)
+        y += 30
+
+    clean_items = items[:5]
+    max_val = max((abs(safe_float(it.get("num", 1))) for it in clean_items), default=1.0)
+    if max_val <= 0:
+        max_val = 1.0
+
+    colors = ["#38BDF8", "#818CF8", "#A78BFA", "#34D399", "#F59E0B"]
+    row_y = max(y + 24, 224)
+    bar_x = 136
+    bar_max_w = W - bar_x - 245
+
+    for idx, it in enumerate(clean_items):
+        lbl = _ascii_safe(it.get("label", f"Item {idx + 1}"))[:28]
+        val_str = _ascii_safe(it.get("val_str", str(it.get("num", ""))))[:16]
+        num = abs(safe_float(it.get("num", 0)))
+        col = colors[idx % len(colors)]
+
+        # Rank pill
+        draw.rounded_rectangle([72, row_y + 10, 118, row_y + 56], radius=12, fill="#1E293B")
+        draw.text((95, row_y + 21), f"{idx + 1}", fill=col, font=f_rank, anchor="ma")
+
+        draw.text((bar_x, row_y + 2), lbl, fill="#E2E8F0", font=f_label)
+        draw.text((W - 72, row_y + 2), val_str, fill=col, font=f_val, anchor="ra")
+
+        bw = max(int((num / max_val) * bar_max_w), 28)
+        draw.rounded_rectangle([bar_x, row_y + 38, bar_x + bar_max_w, row_y + 62], radius=10, fill="#111827")
+        draw.rounded_rectangle([bar_x, row_y + 38, bar_x + bw, row_y + 62], radius=10, fill=col)
+
+        row_y += 88
+
+    _card_footer(draw, W, H, source_text, "#A78BFA")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return buf
+
+
+def create_spotlight_card(headline, hero_stat, hero_unit, context_line, source_text):
+    """Single Mind-Blowing Stat / Hero Number Spotlight Card."""
+    W, H = 1080, 680
+    img, draw = _base_card(W, H, "MIND-BLOWING STAT  |  SPOTLIGHT", "#F59E0B")
+
+    f_head = load_font(33, bold=True)
+    f_hero = load_font(96, bold=True)
+    f_unit = load_font(30, bold=True)
+    f_ctx = load_font(24, bold=False)
+
+    title_lines = textwrap.wrap(_ascii_safe(headline), width=42)[:2]
+    y = 126
+    for line in title_lines:
+        draw.text((72, y), line, fill="#E2E8F0", font=f_head)
+        y += 42
+
+    # Central hero stat panel
+    panel_top = max(y + 24, 224)
+    panel_bot = panel_top + 215
+    draw.rounded_rectangle([72, panel_top, W - 72, panel_bot], radius=24, fill="#111827", outline="#334155", width=2)
+    draw.rounded_rectangle([72, panel_top, 86, panel_bot], radius=6, fill="#F59E0B")
+
+    hero_txt = _ascii_safe(hero_stat)[:14]
+    if len(hero_txt) > 9:
+        f_hero = load_font(74, bold=True)
+    draw.text((W // 2, panel_top + 38), hero_txt, fill="#FBBF24", font=f_hero, anchor="ma")
+    draw.text((W // 2, panel_bot - 58), _ascii_safe(hero_unit)[:40], fill="#38BDF8", font=f_unit, anchor="ma")
+
+    # Context takeaway below panel
+    ctx_lines = textwrap.wrap(_ascii_safe(context_line), width=56)[:2]
+    cy = panel_bot + 30
+    for line in ctx_lines:
+        draw.text((W // 2, cy), line, fill="#CBD5E1", font=f_ctx, anchor="ma")
+        cy += 32
+
+    _card_footer(draw, W, H, source_text, "#F59E0B")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return buf
+
+
+def create_india_vs_world_card(headline, india_label, india_val, world_label, world_val, ratio_badge, context_line, source_text):
+    """Quirky split-panel India vs World visual stat card."""
+    W, H = 1080, 700
+    img, draw = _base_card(W, H, "INDIA vs WORLD  |  DATA SNAPSHOT", "#10B981")
+
+    f_head = load_font(35, bold=True)
+    f_side = load_font(22, bold=True)
+    f_big = load_font(56, bold=True)
+    f_lbl = load_font(21, bold=False)
+    f_badge = load_font(22, bold=True)
+    f_ctx = load_font(22, bold=False)
+
+    title_lines = textwrap.wrap(_ascii_safe(headline), width=40)[:2]
+    y = 122
+    for line in title_lines:
+        draw.text((72, y), line, fill="#F8FAFC", font=f_head)
+        y += 42
+
+    box_top = max(y + 28, 224)
+    box_bot = box_top + 235
+    mid = W // 2
+
+    # Left panel: INDIA
+    draw.rounded_rectangle([72, box_top, mid - 22, box_bot], radius=22, fill="#111C2D", outline="#F97316", width=3)
+    draw.text(((72 + mid - 22) // 2, box_top + 26), "INDIA", fill="#FB923C", font=f_side, anchor="ma")
+    iv = _ascii_safe(india_val)[:12]
+    draw.text(((72 + mid - 22) // 2, box_top + 78), iv, fill="#F8FAFC", font=f_big if len(iv) <= 8 else load_font(42, bold=True), anchor="ma")
+    for idx, line in enumerate(textwrap.wrap(_ascii_safe(india_label), width=24)[:2]):
+        draw.text(((72 + mid - 22) // 2, box_top + 162 + idx * 26), line, fill="#CBD5E1", font=f_lbl, anchor="ma")
+
+    # Right panel: WORLD
+    draw.rounded_rectangle([mid + 22, box_top, W - 72, box_bot], radius=22, fill="#111C2D", outline="#38BDF8", width=3)
+    draw.text(((mid + 22 + W - 72) // 2, box_top + 26), "WORLD", fill="#38BDF8", font=f_side, anchor="ma")
+    wv = _ascii_safe(world_val)[:12]
+    draw.text(((mid + 22 + W - 72) // 2, box_top + 78), wv, fill="#F8FAFC", font=f_big if len(wv) <= 8 else load_font(42, bold=True), anchor="ma")
+    for idx, line in enumerate(textwrap.wrap(_ascii_safe(world_label), width=24)[:2]):
+        draw.text(((mid + 22 + W - 72) // 2, box_top + 162 + idx * 26), line, fill="#CBD5E1", font=f_lbl, anchor="ma")
+
+    # Center ratio pill
+    r_txt = _ascii_safe(ratio_badge, "VS")[:18]
+    rb = draw.textbbox((0, 0), r_txt, font=f_badge)
+    rw = max(rb[2] - rb[0] + 34, 96)
+    draw.rounded_rectangle([mid - rw // 2, (box_top + box_bot) // 2 - 24, mid + rw // 2, (box_top + box_bot) // 2 + 24], radius=20, fill="#10B981")
+    draw.text((mid, (box_top + box_bot) // 2 - 12), r_txt, fill="#052E16", font=f_badge, anchor="ma")
+
+    # Context line
+    cy = box_bot + 30
+    for line in textwrap.wrap(_ascii_safe(context_line), width=60)[:2]:
+        draw.text((mid, cy), line, fill="#CBD5E1", font=f_ctx, anchor="ma")
+        cy += 30
+
+    _card_footer(draw, W, H, source_text, "#10B981")
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     buf.seek(0)
@@ -656,21 +965,21 @@ def create_comparison_card(headline, item1, val1_str, num1, item2, val2_str, num
 
 
 def editor_review_post(draft, slot_type):
-    """Step-2 Chief Editor filter: sharpens hooks, cuts fluff, or rejects weak drafts."""
+    """Step-2 Chief Editor filter: sharpens hooks, tasteful emojis, bilingual polish, or rejects weak drafts."""
     editor_prompt = (
-        f"You are the strict Chief Editor of '@ObserveStatistics' (curiosity-driven science, space & data channel).\n"
+        f"You are the strict Chief Editor of '@ObserveStatistics' (India + Global viral data, science & curiosity channel, inspired by top X/Twitter stats pages).\n"
         f"Review this draft JSON for slot '{slot_type}':\n"
         f"{json.dumps(draft, ensure_ascii=False)}\n\n"
         f"EVALUATION CRITERIA:\n"
-        f"1. SCROLL-STOPPING HOOK: Does `hook` (first line, <=150 chars) create instant curiosity with a surprising contrast, vivid framing, or guess-first angle? Reject/rewrite flat openings like 'Did you know...', 'Today we learn...', 'Here is a fact...'.\n"
-        f"2. ACCURACY & SOURCE: Are all numbers/claims established, credible, and attributed to a real institution (NASA, ISRO, WHO, UN, Our World in Data, USGS, etc.)?\n"
-        f"3. ZERO-FRICTION FORMAT: Crisp bullets (•), clear comparisons, zero filler, zero robotic wording.\n"
-        f"4. FLEXIBLE LENGTH: Do NOT force a rigid word count — tight & punchy for simple stats (~under 110 words English works well), slightly deeper only if substance deserves it.\n"
-        f"5. NATURAL BILINGUAL: `body_hi` must read smoothly in natural Hindi (Devanagari), not awkward word-for-word translation.\n"
-        f"6. HASHTAGS: 3-5 genuinely relevant, topic-specific hashtags (NO generic spam like #facts #viral #trending #knowledge #daily).\n\n"
-        f"If the topic itself is boring, vague, cliché, or unverified, return:\n"
-        f'{{"approved": false, "reason": "short reason why it should be regenerated"}}\n'
-        f"Otherwise, sharpen/rewrite anything that can be stronger and return:\n"
+        f"1. SCROLL-STOPPING HOOK: `hook` (<=150 chars) must stop scrolling with curiosity, contrast, or a guess-first question + 1-2 tasteful emojis. Reject/rewrite flat openings ('Did you know', 'Today we learn').\n"
+        f"2. ACCURACY & SOURCE: Every stat/claim must be factually sound and attributed to a credible source (NASA, ISRO, WHO, RBI, UN, Our World in Data, etc.).\n"
+        f"3. ENGAGING & EMOJIFIED: Crisp bullets (•), relatable India/global framing, natural context-relevant emojis (no spam!).\n"
+        f"4. FLEXIBLE LENGTH: Punchy & tight for quick stats (~under 110 words English works great), deeper only when the topic earns it. Zero fluff.\n"
+        f"5. NATURAL BILINGUAL: `body_hi` in smooth Hindi (Devanagari) with English technical terms in brackets when helpful (e.g., 'मुद्रास्फीति (Inflation)').\n"
+        f"6. HASHTAGS: 3-5 topic-specific hashtags (NO #facts #viral #trending #knowledge spam).\n\n"
+        f"If the topic is boring, vague, cliché, or unverified, return:\n"
+        f'{{"approved": false, "reason": "short reason"}}\n'
+        f"Otherwise sharpen and return:\n"
         f'{{"approved": true, "reason": "brief note", "topic_key": "...", "hook": "...", "body_en": "...", "body_hi": "...", "source": "...", "hashtags": ["#Tag1", "#Tag2", "#Tag3"], "rss_url": "..."}}'
     )
     try:
@@ -684,33 +993,15 @@ def editor_review_post(draft, slot_type):
                 merged[k] = reviewed[k]
         return True, merged, str(reviewed.get("reason", "approved"))
     except Exception as e:
-        logger.warning("2-step editor check failed (continuing with Step-1 draft): %s", e)
+        logger.warning("2-step editor check failed (using Step-1 draft): %s", e)
         return True, draft, "editor_skipped_on_error"
 
 
-def post_comparison_card(state, mode="comparison_card"):
+def _post_image_card_with_editor(state, mode, slot_time, build_prompt_fn, render_fn):
     rejected = []
     for attempt in range(1, MAX_GEN_ATTEMPTS + 1):
         avoid = build_avoid_summary(state, extra_rejected=rejected)
-        theme = random.choice(COMPARISON_THEMES)
-        prompt = (
-            f"You are creating a viral-quality data comparison card for '@ObserveStatistics' ({mode}).\n"
-            f"Theme: {theme}\n"
-            f"STRICTLY AVOID Jupiter vs Earth and ALL of these past topics: [{avoid}].\n\n"
-            f"QUALITY RULES:\n"
-            f"- `hook`: Scroll-stopping curiosity line (<=120 chars). NO 'Did you know' or flat titles.\n"
-            f"- `caption_en`: 1-2 crisp, punchy sentences highlighting the surprising contrast/insight.\n"
-            f"- `caption_hi`: 1-2 natural sentences in Hindi (Devanagari) — engaging, not stiff literal translation.\n"
-            f"- `source`: Credible source (NASA, ISRO, World Bank, UN, USGS, Our World in Data, etc.).\n"
-            f"- `hashtags`: 3-5 topic-specific hashtags (NO #facts #viral #trending #knowledge spam).\n"
-            f"- Ensure `num1` and `num2` are accurate numeric values in the SAME unit for fair visual bars.\n\n"
-            f"Return ONLY a single JSON object with exact keys:\n"
-            f'{{"topic_key": "descriptive_snake_case_id", "hook": "...", "headline": "English title max 45 chars", '
-            f'"item1": "English label 1", "val1_str": "formatted value 1", "num1": 100, '
-            f'"item2": "English label 2", "val2_str": "formatted value 2", "num2": 45, '
-            f'"source": "...", "caption_en": "...", "caption_hi": "...", '
-            f'"hashtags": ["#Tag1", "#Tag2", "#Tag3"]}}'
-        )
+        prompt = build_prompt_fn(avoid)
         raw = ask_gemini(prompt, json_mode=True, temperature=0.9)
         data = parse_json_safe(raw)
 
@@ -718,11 +1009,10 @@ def post_comparison_card(state, mode="comparison_card"):
         headline = str(data.get("headline") or "").strip()
         is_dup, reason = is_duplicate_topic(state, topic_key, headline=headline)
         if is_dup:
-            logger.warning("Comparison attempt %d rejected as duplicate (%s).", attempt, reason)
+            logger.warning("%s attempt %d rejected as duplicate (%s).", mode, attempt, reason)
             rejected.append(f"{topic_key} ({headline})")
             continue
 
-        # 2-step editor sharpen on the card caption/hook
         draft_for_editor = {
             "topic_key": topic_key,
             "hook": data.get("hook") or headline,
@@ -734,20 +1024,11 @@ def post_comparison_card(state, mode="comparison_card"):
         }
         approved, edited, ed_reason = editor_review_post(draft_for_editor, mode)
         if not approved:
-            logger.warning("Comparison attempt %d rejected by editor (%s).", attempt, ed_reason)
+            logger.warning("%s attempt %d rejected by editor (%s).", mode, attempt, ed_reason)
             rejected.append(f"{topic_key} ({headline})")
             continue
 
-        img_buf = create_comparison_card(
-            headline,
-            str(data["item1"]),
-            str(data["val1_str"]),
-            data["num1"],
-            str(data["item2"]),
-            str(data["val2_str"]),
-            data["num2"],
-            str(edited.get("source") or data["source"]),
-        )
+        img_buf = render_fn(data, edited)
         caption, parse_mode = format_safe_html_post(
             edited.get("hook") or headline,
             edited.get("body_en") or data.get("caption_en", ""),
@@ -758,39 +1039,158 @@ def post_comparison_card(state, mode="comparison_card"):
             max_len=1010,
         )
         safe_send_html_photo(CHANNEL_ID, img_buf, caption, parse_mode=parse_mode)
-        record_used_topic(state, edited.get("topic_key") or topic_key, headline=headline)
-        logger.info("Posted comparison card: key=%s headline=%s", topic_key, headline)
+        final_key = edited.get("topic_key") or topic_key
+        final_src = edited.get("source") or data.get("source", "")
+        record_used_topic(state, final_key, headline=headline, fmt=mode, source=final_src, slot_time=slot_time)
+        logger.info("Posted %s card: key=%s headline=%s", mode, final_key, headline)
         return
 
-    raise RuntimeError(f"Failed to generate a fresh, non-duplicate {mode} after {MAX_GEN_ATTEMPTS} attempts.")
+    raise RuntimeError(f"Failed to generate a fresh {mode} after {MAX_GEN_ATTEMPTS} attempts.")
 
 
-def post_poll_quiz(state, mode="poll_quiz"):
+def post_comparison_card(state, mode="comparison_card", slot_time=""):
+    theme = random.choice(COMPARISON_THEMES)
+    def make_prompt(avoid):
+        return (
+            f"Create 1 viral X-style 2-item data comparison card for '@ObserveStatistics' ({mode}).\n"
+            f"Theme: {theme}\n"
+            f"STRICTLY AVOID Jupiter vs Earth and: [{avoid}].\n"
+            f"Ensure `num1` and `num2` are accurate numeric values in the SAME unit for fair bar lengths. "
+            f"Image text (`headline`, `item1`, `item2`, `val1_str`, `val2_str`, `subtitle`) MUST be crisp English only. "
+            f"Caption (`hook`, `caption_en`, `caption_hi`) should be engaging with tasteful emojis, and `caption_hi` in natural Hindi (Devanagari) with English technical terms if helpful.\n"
+            f"Return ONLY JSON: "
+            f'{{"topic_key": "snake_case_id", "hook": "curiosity hook + emoji <=120 chars", "headline": "English title <=46 chars", '
+            f'"subtitle": "short context <=65 chars", "item1": "label 1", "val1_str": "formatted 1", "num1": 100, '
+            f'"item2": "label 2", "val2_str": "formatted 2", "num2": 45, "source": "credible source", '
+            f'"caption_en": "1-2 punchy sentences", "caption_hi": "1-2 natural Hindi sentences", "hashtags": ["#Tag1", "#Tag2", "#Tag3"]}}'
+        )
+    def render(data, edited):
+        return create_comparison_card(
+            str(data["headline"]), str(data["item1"]), str(data["val1_str"]), data["num1"],
+            str(data["item2"]), str(data["val2_str"]), data["num2"],
+            str(edited.get("source") or data["source"]), str(data.get("subtitle", "")),
+        )
+    _post_image_card_with_editor(state, mode, slot_time, make_prompt, render)
+
+
+def post_ranking_card(state, mode="ranking_card", slot_time=""):
+    theme = random.choice(RANKING_THEMES)
+    def make_prompt(avoid):
+        return (
+            f"Create 1 fascinating, 100% factually verified TOP 5 ranking leaderboard card for '@ObserveStatistics'.\n"
+            f"Theme: {theme}\n"
+            f"STRICTLY AVOID: [{avoid}].\n"
+            f"All 5 items must be in the SAME unit and sorted highest-to-lowest (`num`). Image labels/headline MUST be crisp English only. "
+            f"Include a punchy hook with 1 emoji and natural bilingual Hindi+English caption.\n"
+            f"Return ONLY JSON: "
+            f'{{"topic_key": "snake_case_id", "hook": "curiosity hook + emoji <=120 chars", "headline": "Top 5 English title <=46 chars", '
+            f'"subtitle": "unit/year context <=65 chars", '
+            f'"items": [{{"label": "Name", "val_str": "formatted", "num": 100}}, ... 5 items ...], '
+            f'"source": "credible source", "caption_en": "1-2 punchy sentences", "caption_hi": "1-2 natural Hindi sentences", '
+            f'"hashtags": ["#Tag1", "#Tag2", "#Tag3"]}}'
+        )
+    def render(data, edited):
+        items = data.get("items") or []
+        if len(items) < 3:
+            raise ValueError("Ranking card requires at least 3 items")
+        return create_ranking_card(
+            str(data["headline"]), items, str(edited.get("source") or data["source"]), str(data.get("subtitle", ""))
+        )
+    _post_image_card_with_editor(state, mode, slot_time, make_prompt, render)
+
+
+def post_spotlight_card(state, mode="spotlight_card", slot_time=""):
+    theme = random.choice(SPOTLIGHT_THEMES)
+    def make_prompt(avoid):
+        return (
+            f"Create 1 X/Twitter-style viral SINGLE BIG STAT spotlight card for '@ObserveStatistics'.\n"
+            f"Theme: {theme}\n"
+            f"STRICTLY AVOID: [{avoid}].\n"
+            f"Pick ONE jaw-dropping, verified number (`hero_stat`, short like '14.6 Bn' or '99.8%' or '4.2 sec') with a clear unit (`hero_unit`). "
+            f"Image fields MUST be English only. Caption has curiosity hook + emoji + crisp bilingual insight.\n"
+            f"Return ONLY JSON: "
+            f'{{"topic_key": "snake_case_id", "hook": "curiosity hook + emoji <=120 chars", "headline": "Clear English title <=48 chars", '
+            f'"hero_stat": "BIG NUMBER <=12 chars", "hero_unit": "what it measures <=36 chars", '
+            f'"context_line": "1 crisp relatable takeaway <=95 chars", "source": "credible source", '
+            f'"caption_en": "1-2 punchy sentences", "caption_hi": "1-2 natural Hindi sentences", "hashtags": ["#Tag1", "#Tag2", "#Tag3"]}}'
+        )
+    def render(data, edited):
+        return create_spotlight_card(
+            str(data["headline"]), str(data["hero_stat"]), str(data["hero_unit"]),
+            str(data.get("context_line", "")), str(edited.get("source") or data["source"]),
+        )
+    _post_image_card_with_editor(state, mode, slot_time, make_prompt, render)
+
+
+def post_india_vs_world_card(state, mode="india_vs_world_card", slot_time=""):
+    theme = random.choice(INDIA_WORLD_THEMES)
+    def make_prompt(avoid):
+        return (
+            f"Create 1 viral, verified 'INDIA vs WORLD' split comparison stat card for '@ObserveStatistics'.\n"
+            f"Theme: {theme}\n"
+            f"STRICTLY AVOID: [{avoid}].\n"
+            f"Image fields MUST be crisp English only. Give a punchy ratio/share badge (`ratio_badge`, e.g. '49% Share' or '12x Faster').\n"
+            f"Return ONLY JSON: "
+            f'{{"topic_key": "snake_case_id", "hook": "curiosity hook + emoji <=120 chars", "headline": "English title <=46 chars", '
+            f'"india_val": "short stat", "india_label": "what it is <=35 chars", '
+            f'"world_val": "short stat", "world_label": "what it is <=35 chars", '
+            f'"ratio_badge": "short badge <=14 chars", "context_line": "1 relatable insight <=95 chars", '
+            f'"source": "credible source", "caption_en": "1-2 punchy sentences", "caption_hi": "1-2 natural Hindi sentences", '
+            f'"hashtags": ["#Tag1", "#Tag2", "#Tag3"]}}'
+        )
+    def render(data, edited):
+        return create_india_vs_world_card(
+            str(data["headline"]), str(data["india_label"]), str(data["india_val"]),
+            str(data["world_label"]), str(data["world_val"]), str(data.get("ratio_badge", "VS")),
+            str(data.get("context_line", "")), str(edited.get("source") or data["source"]),
+        )
+    _post_image_card_with_editor(state, mode, slot_time, make_prompt, render)
+
+
+def post_poll_quiz(state, mode="poll_quiz", slot_time=""):
     rejected = []
+    # Mix bilingual styles naturally so channel quizzes vary day to day
+    quiz_style = random.choice(["hi_with_en_terms", "bilingual_mix", "en_with_hi_hint"])
+    if quiz_style == "hi_with_en_terms":
+        lang_instruction = (
+            "Write `question` primarily in clear Hindi (Devanagari) with key technical/scientific words in English brackets, e.g. 'ध्वनि की गति (Speed of Sound)'. "
+            "Write `options` concisely in Hindi with English technical terms in brackets when helpful."
+        )
+    elif quiz_style == "en_with_hi_hint":
+        lang_instruction = (
+            "Write `question` in crisp English + concise Hindi after ' / ', keeping technical words in both languages. "
+            "Keep `options` concise with bilingual technical words where they fit easily."
+        )
+    else:
+        lang_instruction = (
+            "Write `question` as a tight bilingual English + Hindi (Devanagari) question separated by ' / ', keeping technical terms in both. "
+            "Write `options` cleanly in English / Hindi where short enough."
+        )
+
     for attempt in range(1, MAX_GEN_ATTEMPTS + 1):
         avoid = build_avoid_summary(state, extra_rejected=rejected)
         theme = random.choice(QUIZ_THEMES)
         prompt = (
-            f"Create 1 genuinely intriguing, 100% factually verified {mode} question on the theme: {theme} in crisp English. "
-            f"All 4 options MUST be distinct and plausible (no obvious giveaways). "
-            f"Avoid cliché questions like 'closest planet to the Sun' or 'Red Planet'. "
-            f"STRICTLY AVOID these past topics/questions: [{avoid}].\n"
-            f"Return ONLY a single JSON object with exact keys:\n"
-            f'{{"topic_key": "descriptive_snake_case_id", "question": "max 200 chars", '
-            f'"options": ["opt1", "opt2", "opt3", "opt4"], "correct": 0, "explanation": "max 165 chars with quick fact/source"}}'
+            f"Create 1 genuinely intriguing, 100% factually verified {mode} quiz on: {theme}.\n"
+            f"{lang_instruction}\n"
+            f"STRICT TELEGRAM LIMITS: `question` MUST be <=240 chars total; each option MUST be <=88 chars total; `explanation` <=185 chars (include quick fact + source!).\n"
+            f"All 4 options MUST be distinct and plausible. Avoid clichés ('closest planet to Sun', 'Red Planet').\n"
+            f"STRICTLY AVOID: [{avoid}].\n"
+            f"Return ONLY JSON: "
+            f'{{"topic_key": "snake_case_id", "question": "...", "options": ["opt1", "opt2", "opt3", "opt4"], "correct": 0, "explanation": "..."}}'
         )
         raw = ask_gemini(prompt, json_mode=True, temperature=0.92)
         data = parse_json_safe(raw)
 
         topic_key = str(data.get("topic_key") or data.get("question") or "").strip()
-        q = str(data.get("question", "")).strip()[:250]
+        q = str(data.get("question", "")).strip()[:255]
         is_dup, reason = is_duplicate_topic(state, topic_key, headline=q)
         if is_dup:
             logger.warning("Quiz attempt %d rejected as duplicate (%s).", attempt, reason)
             rejected.append(f"{topic_key} ({q[:80]})")
             continue
 
-        raw_opts = [str(o).strip()[:95] for o in data.get("options", []) if str(o).strip()]
+        raw_opts = [str(o).strip()[:98] for o in data.get("options", []) if str(o).strip()]
         if not q or len(raw_opts) < 2:
             logger.warning("Quiz attempt %d returned incomplete question/options.", attempt)
             continue
@@ -817,7 +1217,7 @@ def post_poll_quiz(state, mode="poll_quiz"):
                 corr = idx
                 break
 
-        exp = str(data.get("explanation", "")).strip()[:190]
+        exp = str(data.get("explanation", "")).strip()[:195]
         try:
             bot.send_poll(
                 CHANNEL_ID,
@@ -832,50 +1232,66 @@ def post_poll_quiz(state, mode="poll_quiz"):
             logger.error("Telegram send_poll failed (code=%s): %s", e.error_code, e.description)
             raise
 
-        record_used_topic(state, topic_key, headline=q)
-        logger.info("Posted quiz poll: key=%s q=%s", topic_key, q)
+        record_used_topic(state, topic_key, headline=q, fmt=f"{mode}:{quiz_style}", slot_time=slot_time)
+        logger.info("Posted bilingual quiz (%s): key=%s", quiz_style, topic_key)
         return
 
-    raise RuntimeError(f"Failed to generate a fresh, non-duplicate {mode} after {MAX_GEN_ATTEMPTS} attempts.")
+    raise RuntimeError(f"Failed to generate a fresh {mode} after {MAX_GEN_ATTEMPTS} attempts.")
 
 
-def post_text_slot(state, slot_type):
+def post_text_slot(state, slot_type, slot_time=""):
     rss_context = ""
-    if slot_type in ("science_fact", "space_update", "tech_ai_news", "world_data", "daily_digest"):
+    live_brief = ""
+    today_str = datetime.now(IST).strftime("%d %B %Y")
+
+    if slot_type == "live_trend":
+        live_brief = fetch_live_research_brief("current trending India or global science, tech, economy, space, or data news", state)
+        rss_context = fetch_rss_items("live", state, limit=8)
+    elif slot_type in ("science_space", "science_fact", "space_update", "tech_ai_news", "world_data", "daily_digest"):
         cat = (
             "space" if slot_type == "space_update"
             else ("tech" if slot_type == "tech_ai_news"
-            else ("world" if slot_type in ("world_data", "daily_digest") else "science"))
+            else ("world" if slot_type in ("world_data", "daily_digest")
+            else random.choice(["science", "space", "tech"])))
         )
-        rss_context = fetch_rss_items(cat, state, limit=6)
-        logger.info("Fetched RSS context for %s (%d chars)", slot_type, len(rss_context))
+        rss_context = fetch_rss_items(cat, state, limit=7)
+
+    style_guidance = {
+        "live_trend": "Focus on a CURRENT, timely India or Global development from today's/recent live sources below.",
+        "atrangi_stat": f"Focus on a wild, quirky, X/Twitter-viral style unexpected statistic. Angle: {random.choice(ATRANGI_THEMES)}",
+        "engagement_post": "Write a relatable India + Global perspective, myth-bust, or 'guess-first' question post that sparks comments & shares.",
+        "science_space": "Share a jaw-dropping science, space, or tech breakthrough/fact framed cleanly for curious readers.",
+    }.get(slot_type, f"Create a standout post for slot '{slot_type}' tailored for Indian and global curious readers.")
 
     rejected = []
     for attempt in range(1, MAX_GEN_ATTEMPTS + 1):
         avoid = build_avoid_summary(state, extra_rejected=rejected)
-        rss_block = (
-            f"FRESH RSS CANDIDATES (pick the most fascinating ONE and include its exact URL in `rss_url`):\n{rss_context}\n"
-            if rss_context
-            else "No RSS feed for this slot — choose a genuinely surprising, verified evergreen insight/historical milestone."
-        )
+        context_parts = []
+        if live_brief:
+            context_parts.append(f"LIVE GOOGLE SEARCH BRIEF ({today_str}):\n{live_brief}")
+        if rss_context:
+            context_parts.append(f"FRESH LIVE RSS CANDIDATES (pick the most fascinating ONE and put its exact URL in `rss_url`):\n{rss_context}")
+        context_block = "\n\n".join(context_parts) if context_parts else "No external feed needed — pick a fresh verified evergreen insight."
+
         prompt = (
-            f"You are the lead writer of '@ObserveStatistics' creating a channel post for slot '{slot_type}'.\n"
-            f"{rss_block}\n"
+            f"Today is {today_str}. You are the lead writer of '@ObserveStatistics' (India + Global viral stats, science & curiosity channel).\n"
+            f"Slot: '{slot_type}'. {style_guidance}\n\n"
+            f"{context_block}\n\n"
             f"STRICTLY AVOID ALL of these previously posted topics/headlines:\n[{avoid}]\n\n"
             f"CREATIVE & EDITORIAL RULES:\n"
-            f"1. SCROLL-STOPPING HOOK: First line (`hook`, ~first 150 chars) must be a bold, curiosity-driven headline — surprising contrast, counter-intuitive truth, relatable framing, or a 'guess-first' question. NEVER use flat textbook openings ('Did you know', 'Today we explore', 'Here is a fact').\n"
-            f"2. ZERO-FRICTION FORMAT: In `body_en`, use crisp bullet points (•), striking comparisons, or a quick question-to-reveal flow that earns comments and shares.\n"
-            f"3. CREDIBLE SOURCE: Always attribute stats/facts in `source` (NASA, ISRO, WHO, Our World in Data, Phys.org, ScienceDaily, etc.).\n"
-            f"4. QUALITY-FIRST, FLEXIBLE LENGTH: Do NOT force a rigid word count. Keep quick facts punchy (around under ~110 words in English works well), and go slightly deeper only when a story genuinely deserves it. Never pad with filler, never sacrifice clarity.\n"
-            f"5. NATURAL BILINGUAL: Write `body_hi` in sharp, natural Hindi (Devanagari) — conversational and accurate, not robotic literal translation.\n"
-            f"6. RELEVANT HASHTAGS: Provide 3 to 5 topic-specific hashtags (science, space, data, or exact subject — NO generic spam like #facts #viral #trending #knowledge).\n"
-            f"7. Do NOT ask for likes, shares, or subscribes.\n\n"
-            f"Return ONLY a single JSON object with exact keys:\n"
-            f'{{"topic_key": "descriptive_snake_case_id", "hook": "...", "body_en": "...", "body_hi": "...", '
+            f"1. SCROLL-STOPPING HOOK: First line (`hook`, <=150 chars) with 1-2 tasteful emojis — surprising contrast, atrangi stat, or guess-first question. NO flat 'Did you know' openings.\n"
+            f"2. ENGAGING & EMOJIFIED: Use crisp bullet points (•), vivid comparisons, and tasteful emojis where they add punch (no spam!).\n"
+            f"3. CREDIBLE SOURCE: Always cite a credible source in `source` (NASA, ISRO, WHO, RBI, UN, Our World in Data, Phys.org, ScienceDaily, etc.).\n"
+            f"4. QUALITY-FIRST, FLEXIBLE LENGTH: Punchy & tight for quick stats (~under 110 words English works great), slightly deeper only when the topic deserves it. Zero filler.\n"
+            f"5. NATURAL BILINGUAL: Write `body_hi` in smooth, natural Hindi (Devanagari) with English technical terms in brackets when helpful.\n"
+            f"6. RELEVANT HASHTAGS: 3-5 genuinely topic-specific hashtags (NO generic spam like #facts #viral #trending #knowledge).\n"
+            f"7. Do NOT beg for likes/shares/subscribes.\n\n"
+            f"Return ONLY JSON: "
+            f'{{"topic_key": "snake_case_id", "hook": "...", "body_en": "...", "body_hi": "...", '
             f'"source": "...", "hashtags": ["#Tag1", "#Tag2", "#Tag3"], "rss_url": ""}}'
         )
 
-        raw = ask_gemini(prompt, json_mode=True, temperature=0.88)
+        raw = ask_gemini(prompt, json_mode=True, temperature=0.9)
         draft = parse_json_safe(raw)
 
         topic_key = str(draft.get("topic_key") or draft.get("hook") or "").strip()
@@ -888,33 +1304,32 @@ def post_text_slot(state, slot_type):
             rejected.append(f"{topic_key} ({hook[:80]})")
             continue
 
-        # Step 2: Strict Chief Editor quality gate
         approved, final_draft, ed_reason = editor_review_post(draft, slot_type)
         if not approved:
             logger.warning("Text post attempt %d rejected by editor (%s).", attempt, ed_reason)
             rejected.append(f"{topic_key} ({hook[:80]})")
             continue
 
-        # Re-verify dedup in case the editor shifted the topic angle
         final_key = str(final_draft.get("topic_key") or topic_key).strip()
         final_hook = str(final_draft.get("hook") or hook).strip()
         final_url = str(final_draft.get("rss_url") or rss_url).strip()
+        final_src = str(final_draft.get("source") or "").strip()
 
         formatted, parse_mode = format_safe_html_post(
             final_hook,
             final_draft.get("body_en", ""),
             final_draft.get("body_hi", ""),
-            final_draft.get("source", ""),
+            final_src,
             final_draft.get("hashtags", []),
             slot_type=slot_type,
             max_len=4000,
         )
         safe_send_html_message(CHANNEL_ID, formatted, parse_mode=parse_mode)
-        record_used_topic(state, final_key, headline=final_hook, rss_url=final_url)
+        record_used_topic(state, final_key, headline=final_hook, rss_url=final_url, fmt=slot_type, source=final_src, slot_time=slot_time)
         logger.info("Posted %s: key=%s hook=%s (editor=%s)", slot_type, final_key, final_hook[:70], ed_reason)
         return
 
-    raise RuntimeError(f"Failed to generate a fresh, high-quality {slot_type} post after {MAX_GEN_ATTEMPTS} attempts.")
+    raise RuntimeError(f"Failed to generate a fresh {slot_type} post after {MAX_GEN_ATTEMPTS} attempts.")
 
 
 def is_due(now_ist, time_str):
@@ -925,44 +1340,52 @@ def is_due(now_ist, time_str):
     return -5 <= diff <= 95
 
 
+def dispatch_slot(state, slot_to_run, slot_time=""):
+    if slot_to_run == "comparison_card":
+        post_comparison_card(state, mode=slot_to_run, slot_time=slot_time)
+    elif slot_to_run in ("ranking_card", "stat_ranking_card"):
+        post_ranking_card(state, mode="ranking_card", slot_time=slot_time)
+    elif slot_to_run == "spotlight_card":
+        post_spotlight_card(state, mode=slot_to_run, slot_time=slot_time)
+    elif slot_to_run == "india_vs_world_card":
+        post_india_vs_world_card(state, mode=slot_to_run, slot_time=slot_time)
+    elif slot_to_run in ("poll_quiz", "math_paradox"):
+        post_poll_quiz(state, mode=slot_to_run, slot_time=slot_time)
+    else:
+        post_text_slot(state, slot_to_run, slot_time=slot_time)
+
+
 def main():
     now_ist = datetime.now(IST)
     today_str = now_ist.strftime("%Y-%m-%d")
     now_str = now_ist.strftime("%H:%M")
-    logger.info(
-        "[%s IST] Checking Observer Bot slots (FORCE_SLOT='%s', models=%s)...",
-        now_str,
-        FORCE_SLOT,
-        MODELS,
-    )
+    daily_schedule = get_daily_schedule(today_str)
+    logger.info("[%s IST] Daily randomized schedule for %s: %s", now_str, today_str, daily_schedule)
 
     state = load_state()
     slot_to_run = None
     slot_key = None
+    slot_time = ""
 
     if FORCE_SLOT:
         slot_to_run = FORCE_SLOT
+        slot_time = now_str
     else:
-        for time_str, s_type in SCHEDULE:
+        for time_str, s_type in daily_schedule:
             key = f"{today_str}_{time_str}"
             if key not in state["posted_slots"] and is_due(now_ist, time_str):
                 slot_to_run = s_type
                 slot_key = key
+                slot_time = time_str
                 break
 
     if not slot_to_run:
         logger.info("[%s IST] No due channel slot right now.", now_str)
         return
 
-    logger.info("[%s IST] Running slot: %s (key=%s)", now_str, slot_to_run, slot_key)
+    logger.info("[%s IST] Running slot: %s (key=%s, models=%s)", now_str, slot_to_run, slot_key, MODELS)
     try:
-        if slot_to_run in ("comparison_card", "stat_ranking_card"):
-            post_comparison_card(state, mode=slot_to_run)
-        elif slot_to_run in ("poll_quiz", "math_paradox"):
-            post_poll_quiz(state, mode=slot_to_run)
-        else:
-            post_text_slot(state, slot_to_run)
-
+        dispatch_slot(state, slot_to_run, slot_time=slot_time)
         if slot_key:
             state["posted_slots"].append(slot_key)
         save_state(state)
