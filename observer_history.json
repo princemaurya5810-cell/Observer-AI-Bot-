@@ -67,7 +67,8 @@
     "2026-12-22_22:00",
     "2026-12-23_13:30",
     "2026-12-23_15:30",
-    "2026-12-23_17:00"
+    "2026-12-23_17:00",
+    "2026-12-23_19:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -145,7 +146,8 @@
     "math_paradox_san_petersburgo",
     "bio_bacterial_dna_length",
     "nanotech_tsmc_1_4nm",
-    "physics_lightning_vs_nuclear"
+    "physics_lightning_vs_nuclear",
+    "atrangi_phone_bacteria_stat"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -155,7 +157,8 @@
     "In the St. Petersburg Paradox, a coin is flipped until tails. Payoff doubles each time ($2^n$). What is the expected value (expected value)? / सेंट पीटर्सबर्ग विरोधाभास में, सिक्का टेल आने तक उछलता है",
     "Your Body's Infinite DNA",
     "Silicon has a breaking point, and TSMC just hit it. 1.4nm chips are here—packing 300M transistors into a single square millimeter. 🚀💻",
-    "Energy Output: Lightning vs. Nuclear"
+    "Energy Output: Lightning vs. Nuclear",
+    "📱 Your smartphone screen carries 10x more bacteria than a toilet seat! 🚽 Gross, right?"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -194,6 +197,14 @@
       "topic_key": "physics_lightning_vs_nuclear",
       "headline": "Energy Output: Lightning vs. Nuclear",
       "source": "NOAA / World Nuclear Association"
+    },
+    {
+      "date": "2026-12-23",
+      "slot": "19:00",
+      "format": "atrangi_stat",
+      "topic_key": "atrangi_phone_bacteria_stat",
+      "headline": "📱 Your smartphone screen carries 10x more bacteria than a toilet seat! 🚽 Gross, right?",
+      "source": "University of Arizona Microbiology Department"
     }
   ]
 }
