@@ -65,7 +65,8 @@
     "2026-12-22_19:00",
     "2026-12-22_20:30",
     "2026-12-22_22:00",
-    "2026-12-23_13:30"
+    "2026-12-23_13:30",
+    "2026-12-23_15:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -141,7 +142,8 @@
     "physics_lamp_paradox",
     "world_data_egg_production_animals",
     "math_paradox_san_petersburgo",
-    "bio_bacterial_dna_length"
+    "bio_bacterial_dna_length",
+    "nanotech_tsmc_1_4nm"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -149,11 +151,13 @@
     "If a lamp is turned on at 1 min, off at 0.5 min, on at 0.25 min, and so on, what is the state of the lamp at exactly 2 minutes?",
     "Which industry ends more animal lives than beef, pork, and lamb combined? It's not meat—it's eggs.",
     "In the St. Petersburg Paradox, a coin is flipped until tails. Payoff doubles each time ($2^n$). What is the expected value (expected value)? / सेंट पीटर्सबर्ग विरोधाभास में, सिक्का टेल आने तक उछलता है",
-    "Your Body's Infinite DNA"
+    "Your Body's Infinite DNA",
+    "Silicon has a breaking point, and TSMC just hit it. 1.4nm chips are here—packing 300M transistors into a single square millimeter. 🚀💻"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
-    "https://ourworldindata.org/egg-production-kills-more-animals-than-beef-pork-and-lamb-combined"
+    "https://ourworldindata.org/egg-production-kills-more-animals-than-beef-pork-and-lamb-combined",
+    "https://news.google.com/rss/articles/CBMirwFBVV95cUxOMnFaVW81dHN2TFpEWnhUbkRHemNyVWRZYmRFam1TcE92QXZFSDdnNmpnT0xnMWlkbmJsdWZLNGlZM2w2RmpTb0lBWngybVNvMWh2aHJkTFhNTGVOdUNjVUxqQkdXMjJTNE0xNVdYTkRHdFE1N0tuUGg0djEydFZiakN3V2xsU1I5WlhzNE1TcjRvUUtpVzN5U2tiVnlJazFmaEhwZFkzVU4yX2xvMDd30gG3AUFVX3lxTFBReHpxem9FenVWajhBUFN4dFRWT3huQXN3SzUzLUd3QXNldXZBaTVfLTNCWVZkTTZ5Z3FXdWJCYllVV3pleEZjaUo3SlVBZVl1RGhwNXBTbkQ1SnM3YU84OWo1UW1TS3ZOT285YmdhWDZmVG9rclhhX3p3X2JPWEFfLWNzVkYzaUhrb1NKTHB1NURIQUt0U0hSdWswa3k3NVRkMFdMUWU5Nnk2TGhKSFBwMC1QTUE5SQ?oc=5"
   ],
   "recent_posts": [
     {
@@ -171,6 +175,14 @@
       "topic_key": "bio_bacterial_dna_length",
       "headline": "Your Body's Infinite DNA",
       "source": "National Institutes of Health (NIH)"
+    },
+    {
+      "date": "2026-12-23",
+      "slot": "15:30",
+      "format": "live_trend",
+      "topic_key": "nanotech_tsmc_1_4nm",
+      "headline": "Silicon has a breaking point, and TSMC just hit it. 1.4nm chips are here—packing 300M transistors into a single square millimeter. 🚀💻",
+      "source": "Bloomberg Intelligence"
     }
   ]
 }
