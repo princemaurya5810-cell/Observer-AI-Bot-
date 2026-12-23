@@ -69,7 +69,8 @@
     "2026-12-23_15:30",
     "2026-12-23_17:00",
     "2026-12-23_19:00",
-    "2026-12-23_20:30"
+    "2026-12-23_20:30",
+    "2026-12-23_22:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -149,7 +150,8 @@
     "nanotech_tsmc_1_4nm",
     "physics_lightning_vs_nuclear",
     "atrangi_phone_bacteria_stat",
-    "brine_pools_deep_ocean"
+    "brine_pools_deep_ocean",
+    "top_countries_scientific_papers"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -161,7 +163,8 @@
     "Silicon has a breaking point, and TSMC just hit it. 1.4nm chips are here—packing 300M transistors into a single square millimeter. 🚀💻",
     "Energy Output: Lightning vs. Nuclear",
     "📱 Your smartphone screen carries 10x more bacteria than a toilet seat! 🚽 Gross, right?",
-    "What happens when an animal swims into an undersea brine pool? / समुद्र के नीचे ब्राइन पूल में तैरने पर जीव के साथ क्या होता है?"
+    "What happens when an animal swims into an undersea brine pool? / समुद्र के नीचे ब्राइन पूल में तैरने पर जीव के साथ क्या होता है?",
+    "Top 5 Countries by Scientific Papers"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -216,6 +219,14 @@
       "topic_key": "brine_pools_deep_ocean",
       "headline": "What happens when an animal swims into an undersea brine pool? / समुद्र के नीचे ब्राइन पूल में तैरने पर जीव के साथ क्या होता है?",
       "source": ""
+    },
+    {
+      "date": "2026-12-23",
+      "slot": "22:00",
+      "format": "ranking_card",
+      "topic_key": "top_countries_scientific_papers",
+      "headline": "Top 5 Countries by Scientific Papers",
+      "source": "Scimago Journal & Country Rank"
     }
   ]
 }
