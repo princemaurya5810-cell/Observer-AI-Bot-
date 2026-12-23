@@ -66,7 +66,8 @@
     "2026-12-22_20:30",
     "2026-12-22_22:00",
     "2026-12-23_13:30",
-    "2026-12-23_15:30"
+    "2026-12-23_15:30",
+    "2026-12-23_17:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -143,7 +144,8 @@
     "world_data_egg_production_animals",
     "math_paradox_san_petersburgo",
     "bio_bacterial_dna_length",
-    "nanotech_tsmc_1_4nm"
+    "nanotech_tsmc_1_4nm",
+    "physics_lightning_vs_nuclear"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -152,7 +154,8 @@
     "Which industry ends more animal lives than beef, pork, and lamb combined? It's not meat—it's eggs.",
     "In the St. Petersburg Paradox, a coin is flipped until tails. Payoff doubles each time ($2^n$). What is the expected value (expected value)? / सेंट पीटर्सबर्ग विरोधाभास में, सिक्का टेल आने तक उछलता है",
     "Your Body's Infinite DNA",
-    "Silicon has a breaking point, and TSMC just hit it. 1.4nm chips are here—packing 300M transistors into a single square millimeter. 🚀💻"
+    "Silicon has a breaking point, and TSMC just hit it. 1.4nm chips are here—packing 300M transistors into a single square millimeter. 🚀💻",
+    "Energy Output: Lightning vs. Nuclear"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -183,6 +186,14 @@
       "topic_key": "nanotech_tsmc_1_4nm",
       "headline": "Silicon has a breaking point, and TSMC just hit it. 1.4nm chips are here—packing 300M transistors into a single square millimeter. 🚀💻",
       "source": "Bloomberg Intelligence"
+    },
+    {
+      "date": "2026-12-23",
+      "slot": "17:00",
+      "format": "comparison_card",
+      "topic_key": "physics_lightning_vs_nuclear",
+      "headline": "Energy Output: Lightning vs. Nuclear",
+      "source": "NOAA / World Nuclear Association"
     }
   ]
 }
