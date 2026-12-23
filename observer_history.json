@@ -68,7 +68,8 @@
     "2026-12-23_13:30",
     "2026-12-23_15:30",
     "2026-12-23_17:00",
-    "2026-12-23_19:00"
+    "2026-12-23_19:00",
+    "2026-12-23_20:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -147,7 +148,8 @@
     "bio_bacterial_dna_length",
     "nanotech_tsmc_1_4nm",
     "physics_lightning_vs_nuclear",
-    "atrangi_phone_bacteria_stat"
+    "atrangi_phone_bacteria_stat",
+    "brine_pools_deep_ocean"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -158,7 +160,8 @@
     "Your Body's Infinite DNA",
     "Silicon has a breaking point, and TSMC just hit it. 1.4nm chips are here—packing 300M transistors into a single square millimeter. 🚀💻",
     "Energy Output: Lightning vs. Nuclear",
-    "📱 Your smartphone screen carries 10x more bacteria than a toilet seat! 🚽 Gross, right?"
+    "📱 Your smartphone screen carries 10x more bacteria than a toilet seat! 🚽 Gross, right?",
+    "What happens when an animal swims into an undersea brine pool? / समुद्र के नीचे ब्राइन पूल में तैरने पर जीव के साथ क्या होता है?"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -205,6 +208,14 @@
       "topic_key": "atrangi_phone_bacteria_stat",
       "headline": "📱 Your smartphone screen carries 10x more bacteria than a toilet seat! 🚽 Gross, right?",
       "source": "University of Arizona Microbiology Department"
+    },
+    {
+      "date": "2026-12-23",
+      "slot": "20:30",
+      "format": "poll_quiz:bilingual_mix",
+      "topic_key": "brine_pools_deep_ocean",
+      "headline": "What happens when an animal swims into an undersea brine pool? / समुद्र के नीचे ब्राइन पूल में तैरने पर जीव के साथ क्या होता है?",
+      "source": ""
     }
   ]
 }
