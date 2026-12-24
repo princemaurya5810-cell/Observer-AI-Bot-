@@ -73,7 +73,8 @@
     "2026-12-23_22:00",
     "2026-12-24_12:00",
     "2026-12-24_15:30",
-    "2026-12-24_17:00"
+    "2026-12-24_17:00",
+    "2026-12-24_19:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -157,7 +158,8 @@
     "top_countries_scientific_papers",
     "india_global_metro_networks",
     "fast_fashion_lifetime_wear",
-    "isro_bhuvan_sar_satellite"
+    "isro_bhuvan_sar_satellite",
+    "youtube_shorts_views_india_world"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -173,7 +175,8 @@
     "Top 5 Countries by Scientific Papers",
     "India vs Global Metro Networks",
     "The 5-Wear Trap",
-    "🛰️ ISRO's new radar eye can peer straight through dense clouds and forests with 0.5m precision! 🌲☁️"
+    "🛰️ ISRO's new radar eye can peer straight through dense clouds and forests with 0.5m precision! 🌲☁️",
+    "YouTube Shorts: India vs World"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -261,6 +264,14 @@
       "topic_key": "isro_bhuvan_sar_satellite",
       "headline": "🛰️ ISRO's new radar eye can peer straight through dense clouds and forests with 0.5m precision! 🌲☁️",
       "source": "ISRO Official Mission Briefs & Ministry of Science and Technology (India)"
+    },
+    {
+      "date": "2026-12-24",
+      "slot": "19:00",
+      "format": "india_vs_world_card",
+      "topic_key": "youtube_shorts_views_india_world",
+      "headline": "YouTube Shorts: India vs World",
+      "source": "YouTube Official Creator Blog"
     }
   ]
 }
