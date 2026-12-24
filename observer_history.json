@@ -70,7 +70,8 @@
     "2026-12-23_17:00",
     "2026-12-23_19:00",
     "2026-12-23_20:30",
-    "2026-12-23_22:00"
+    "2026-12-23_22:00",
+    "2026-12-24_12:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -151,7 +152,8 @@
     "physics_lightning_vs_nuclear",
     "atrangi_phone_bacteria_stat",
     "brine_pools_deep_ocean",
-    "top_countries_scientific_papers"
+    "top_countries_scientific_papers",
+    "india_global_metro_networks"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -164,7 +166,8 @@
     "Energy Output: Lightning vs. Nuclear",
     "📱 Your smartphone screen carries 10x more bacteria than a toilet seat! 🚽 Gross, right?",
     "What happens when an animal swims into an undersea brine pool? / समुद्र के नीचे ब्राइन पूल में तैरने पर जीव के साथ क्या होता है?",
-    "Top 5 Countries by Scientific Papers"
+    "Top 5 Countries by Scientific Papers",
+    "India vs Global Metro Networks"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -227,6 +230,14 @@
       "topic_key": "top_countries_scientific_papers",
       "headline": "Top 5 Countries by Scientific Papers",
       "source": "Scimago Journal & Country Rank"
+    },
+    {
+      "date": "2026-12-24",
+      "slot": "12:00",
+      "format": "comparison_card",
+      "topic_key": "india_global_metro_networks",
+      "headline": "India vs Global Metro Networks",
+      "source": "Ministry of Housing and Urban Affairs (MoHUA)"
     }
   ]
 }
