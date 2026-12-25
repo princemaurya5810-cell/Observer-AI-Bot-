@@ -594,13 +594,18 @@ def _extract_gemini_text(resp, model_name):
     return None, f"empty_or_finish:{finish_reason}"
 
 
-def ask_gemini(prompt, json_mode=False, temperature=None, use_search=False, max_retries_per_model=2):
+def ask_gemini(prompt, json_mode=False, temperature=None, use_search=False, max_passes=2):
+    """Fast cross-model failover: Pass 1 tries every model once immediately on 503/429 before retrying."""
     global _SEARCH_GROUNDING_AVAILABLE
     want_search = use_search and not json_mode and _SEARCH_GROUNDING_AVAILABLE
 
     last_err = None
-    for model_name in MODELS:
-        for attempt in range(1, max_retries_per_model + 1):
+    for pass_num in range(1, max_passes + 1):
+        if pass_num > 1:
+            logger.info("Gemini Pass %d/%d after brief backoff (2.5s)...", pass_num, max_passes)
+            time.sleep(2.5)
+
+        for model_name in MODELS:
             cfg_kwargs = {}
             if json_mode:
                 cfg_kwargs["response_mime_type"] = "application/json"
@@ -610,6 +615,7 @@ def ask_gemini(prompt, json_mode=False, temperature=None, use_search=False, max_
                 cfg_kwargs["tools"] = [types.Tool(google_search=types.GoogleSearch())]
             config = types.GenerateContentConfig(**cfg_kwargs) if cfg_kwargs else None
 
+            t0 = time.time()
             try:
                 resp = client.models.generate_content(
                     model=model_name,
@@ -617,13 +623,18 @@ def ask_gemini(prompt, json_mode=False, temperature=None, use_search=False, max_
                     config=config,
                 )
                 text, issue = _extract_gemini_text(resp, model_name)
+                elapsed_ms = int((time.time() - t0) * 1000)
                 if text:
+                    logger.info(
+                        "Gemini OK (model=%s, pass=%d/%d, search=%s, elapsed=%dms, chars=%d)",
+                        model_name, pass_num, max_passes, want_search, elapsed_ms, len(text),
+                    )
                     return text
                 if issue and issue.startswith("blocked:"):
                     last_err = RuntimeError(f"Gemini blocked on {model_name}: {issue}")
                     break
                 last_err = RuntimeError(f"Empty output from {model_name}: {issue}")
-                time.sleep(2 * attempt)
+                logger.warning("Gemini empty output (model=%s, pass=%d, issue=%s) -> switching model", model_name, pass_num, issue)
             except Exception as e:
                 last_err = e
                 err_str = str(e).upper()
@@ -634,23 +645,21 @@ def ask_gemini(prompt, json_mode=False, temperature=None, use_search=False, max_
                     logger.warning("Google Search Grounding unavailable on this API key tier; using RSS live feeds instead: %s", e)
                     _SEARCH_GROUNDING_AVAILABLE = False
                     want_search = False
+                    try:
+                        cfg_kwargs.pop("tools", None)
+                        retry_cfg = types.GenerateContentConfig(**cfg_kwargs) if cfg_kwargs else None
+                        resp = client.models.generate_content(model=model_name, contents=prompt, config=retry_cfg)
+                        text, _ = _extract_gemini_text(resp, model_name)
+                        if text:
+                            return text
+                    except Exception as retry_e:
+                        last_err = retry_e
+                        logger.warning("Retry without search failed (model=%s): %s", model_name, retry_e)
                     continue
-                is_transient = any(
-                    tok in err_str
-                    for tok in ("429", "503", "500", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "DEADLINE", "TIMEOUT")
-                )
                 logger.warning(
-                    "Gemini failed (model=%s, attempt=%d/%d, search=%s): %s",
-                    model_name,
-                    attempt,
-                    max_retries_per_model,
-                    want_search,
-                    e,
+                    "Gemini failed (model=%s, pass=%d/%d, search=%s) -> failing over immediately: %s",
+                    model_name, pass_num, max_passes, want_search, e,
                 )
-                if is_transient and attempt < max_retries_per_model:
-                    time.sleep(3 * attempt)
-                else:
-                    break
     raise RuntimeError(f"Gemini failed across models {MODELS}: {last_err}")
 
 
@@ -705,7 +714,7 @@ def fetch_live_research_brief(topic_area, state):
             f"Return a tight factual brief (5-7 lines) with exact numbers, date, and credible source name."
         )
         try:
-            brief = ask_gemini(prompt, temperature=0.5, use_search=True, max_retries_per_model=1)
+            brief = ask_gemini(prompt, temperature=0.5, use_search=True, max_passes=1)
             if brief:
                 logger.info("Live Google Search brief collected (%d chars).", len(brief))
                 return brief
@@ -1147,24 +1156,80 @@ def post_india_vs_world_card(state, mode="india_vs_world_card", slot_time=""):
     _post_image_card_with_editor(state, mode, slot_time, make_prompt, render)
 
 
+_SUPERSCRIPT_MAP = str.maketrans("0123456789n+-", "⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ⁺⁻")
+
+
+def _clean_truncate(text, limit):
+    text = re.sub(r"\s+", " ", str(text or "")).strip()
+    if len(text) <= limit:
+        return text
+    cut = text[: max(limit - 1, 0)].rsplit(" ", 1)[0].strip()
+    if not cut:
+        cut = text[: max(limit - 1, 0)].strip()
+    return cut.rstrip(",;:-/") + "…"
+
+
+def sanitize_quiz_text(text):
+    """Remove raw LaTeX/math markup and collapse duplicate parenthetical terms."""
+    s = str(text or "").strip()
+    s = re.sub(r"\\frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}", r"\1/\2", s)
+    s = (
+        s.replace("\\times", "×")
+        .replace("\\cdot", "×")
+        .replace("\\div", "÷")
+        .replace("\\infty", "infinity")
+        .replace("\\pi", "pi")
+        .replace("\\approx", "≈")
+        .replace("\\leq", "≤")
+        .replace("\\geq", "≥")
+        .replace("\\sqrt", "sqrt")
+        .replace("\\%", "%")
+    )
+    s = re.sub(r"\$([^$]+)\$", r"\1", s)
+    s = s.replace("$", "")
+    s = re.sub(
+        r"\^\{?([0-9n+\-]{1,4})\}?",
+        lambda m: m.group(1).translate(_SUPERSCRIPT_MAP),
+        s,
+    )
+    s = re.sub(r"\\[a-zA-Z]+", "", s)
+    s = s.replace("{", "").replace("}", "").replace("\\", "")
+    s = re.sub(r"\*\*(.*?)\*\*", r"\1", s)
+
+    def _dedupe_paren(match):
+        inner = match.group(1).strip()
+        before = s[: match.start()].rstrip()
+        if before.lower().endswith(inner.lower()):
+            return ""
+        return match.group(0)
+
+    for _ in range(3):
+        updated = re.sub(r"\s*\(([^()]{2,60})\)", _dedupe_paren, s)
+        if updated == s:
+            break
+        s = updated
+    return re.sub(r"\s+", " ", s).strip()
+
+
 def post_poll_quiz(state, mode="poll_quiz", slot_time=""):
     rejected = []
-    # Mix bilingual styles naturally so channel quizzes vary day to day
     quiz_style = random.choice(["hi_with_en_terms", "bilingual_mix", "en_with_hi_hint"])
     if quiz_style == "hi_with_en_terms":
         lang_instruction = (
-            "Write `question` primarily in clear Hindi (Devanagari) with key technical/scientific words in English brackets, e.g. 'ध्वनि की गति (Speed of Sound)'. "
-            "Write `options` concisely in Hindi with English technical terms in brackets when helpful."
+            "Write `question` in simple, easy Hindi (Devanagari) with key technical words in English brackets ONLY ONCE "
+            "(e.g., 'ध्वनि की गति (Speed of Sound)' — NEVER repeat identical words like 'expected value (expected value)'). "
+            "Write `options` concisely in Hindi with English technical terms where helpful."
         )
     elif quiz_style == "en_with_hi_hint":
         lang_instruction = (
-            "Write `question` in crisp English + concise Hindi after ' / ', keeping technical words in both languages. "
-            "Keep `options` concise with bilingual technical words where they fit easily."
+            "Write `question` in crisp English + concise easy Hindi after ' / '. "
+            "Keep options concise and never repeat identical words inside brackets."
         )
     else:
         lang_instruction = (
-            "Write `question` as a tight bilingual English + Hindi (Devanagari) question separated by ' / ', keeping technical terms in both. "
-            "Write `options` cleanly in English / Hindi where short enough."
+            "Write `question` as a tight bilingual English + easy Hindi (Devanagari) question separated by ' / '. "
+            "Never repeat identical words in brackets (NO 'term (term)'). "
+            "Options should be concise and easy to read."
         )
 
     for attempt in range(1, MAX_GEN_ATTEMPTS + 1):
@@ -1173,9 +1238,15 @@ def post_poll_quiz(state, mode="poll_quiz", slot_time=""):
         prompt = (
             f"Create 1 genuinely intriguing, 100% factually verified {mode} quiz on: {theme}.\n"
             f"{lang_instruction}\n"
-            f"STRICT TELEGRAM LIMITS: `question` MUST be <=240 chars total; each option MUST be <=88 chars total; `explanation` <=185 chars (include quick fact + source!).\n"
-            f"All 4 options MUST be distinct and plausible. Avoid clichés ('closest planet to Sun', 'Red Planet').\n"
-            f"STRICTLY AVOID: [{avoid}].\n"
+            f"STRICT FORMATTING RULES:\n"
+            f"- NO LaTeX or math markup whatsoever (STRICTLY NO $, ^, \\frac, \\times, {{}}, or raw formulas like $2^n$). "
+            f"Write math in plain readable words or Unicode (e.g., '2 ki power n' or '2ⁿ').\n"
+            f"- NO duplicated terms in brackets like 'expected value (expected value)'.\n"
+            f"- `question` MUST be complete and <=240 chars total (never exceed 280).\n"
+            f"- Each option MUST be distinct, plausible, and <=85 chars total.\n"
+            f"- `explanation` <=185 chars with clear fact + source.\n"
+            f"- Avoid clichés ('closest planet to Sun', 'Red Planet').\n"
+            f"- STRICTLY AVOID: [{avoid}].\n"
             f"Return ONLY JSON: "
             f'{{"topic_key": "snake_case_id", "question": "...", "options": ["opt1", "opt2", "opt3", "opt4"], "correct": 0, "explanation": "..."}}'
         )
@@ -1183,16 +1254,22 @@ def post_poll_quiz(state, mode="poll_quiz", slot_time=""):
         data = parse_json_safe(raw)
 
         topic_key = str(data.get("topic_key") or data.get("question") or "").strip()
-        q = str(data.get("question", "")).strip()[:255]
+        q = sanitize_quiz_text(data.get("question", ""))
+        if not q or len(q) > 295:
+            logger.warning("Quiz attempt %d skipped (question empty or too long: %d chars).", attempt, len(q))
+            rejected.append(f"{topic_key} (too long)")
+            continue
+
         is_dup, reason = is_duplicate_topic(state, topic_key, headline=q)
         if is_dup:
             logger.warning("Quiz attempt %d rejected as duplicate (%s).", attempt, reason)
             rejected.append(f"{topic_key} ({q[:80]})")
             continue
 
-        raw_opts = [str(o).strip()[:98] for o in data.get("options", []) if str(o).strip()]
-        if not q or len(raw_opts) < 2:
-            logger.warning("Quiz attempt %d returned incomplete question/options.", attempt)
+        raw_opts = [sanitize_quiz_text(o) for o in data.get("options", []) if sanitize_quiz_text(o)]
+        raw_opts = [_clean_truncate(o, 95) for o in raw_opts]
+        if len(raw_opts) < 2:
+            logger.warning("Quiz attempt %d returned incomplete options.", attempt)
             continue
 
         raw_corr = int(data.get("correct", 0))
@@ -1210,14 +1287,14 @@ def post_poll_quiz(state, mode="poll_quiz", slot_time=""):
         opts = opts[:4]
         if len(opts) < 2:
             continue
+        if correct_text.lower() not in {o.lower() for o in opts}:
+            opts[-1] = correct_text
 
-        corr = 0
-        for idx, o in enumerate(opts):
-            if o.lower() == correct_text.lower():
-                corr = idx
-                break
+        # Shuffle options randomly so the right answer doesn't cluster at index 0/1
+        random.shuffle(opts)
+        corr = next((idx for idx, o in enumerate(opts) if o.lower() == correct_text.lower()), 0)
 
-        exp = str(data.get("explanation", "")).strip()[:195]
+        exp = _clean_truncate(sanitize_quiz_text(data.get("explanation", "")), 195)
         try:
             bot.send_poll(
                 CHANNEL_ID,
@@ -1232,8 +1309,8 @@ def post_poll_quiz(state, mode="poll_quiz", slot_time=""):
             logger.error("Telegram send_poll failed (code=%s): %s", e.error_code, e.description)
             raise
 
-        record_used_topic(state, topic_key, headline=q, fmt=f"{mode}:{quiz_style}", slot_time=slot_time)
-        logger.info("Posted bilingual quiz (%s): key=%s", quiz_style, topic_key)
+        record_used_topic(state, topic_key, headline=_clean_truncate(q, 190), fmt=f"{mode}:{quiz_style}", slot_time=slot_time)
+        logger.info("Posted bilingual quiz (%s, correct_idx=%d): key=%s", quiz_style, corr, topic_key)
         return
 
     raise RuntimeError(f"Failed to generate a fresh {mode} after {MAX_GEN_ATTEMPTS} attempts.")

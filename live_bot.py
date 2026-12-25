@@ -8,6 +8,7 @@ import time
 import random
 import logging
 import threading
+from urllib.parse import urlparse
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
@@ -43,15 +44,33 @@ telebot.apihelper.READ_TIMEOUT = 25
 
 
 class HealthHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200)
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
+    def _normalized_path(self):
+        path = urlparse(self.path).path.rstrip("/")
+        return path if path else "/"
+
+    def _send_bytes(self, code, body=b"", content_type="text/plain; charset=utf-8", head_only=False):
+        self.send_response(code)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", "0" if head_only else str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
         self.end_headers()
-        self.wfile.write(b"Observer AI Live OK")
+        if not head_only and body:
+            self.wfile.write(body)
+
+    def do_GET(self):
+        path = self._normalized_path()
+        if path in ("/", "/health"):
+            self._send_bytes(200, b"OK")
+        else:
+            self._send_bytes(404, b"Not Found")
 
     def do_HEAD(self):
-        self.send_response(200)
-        self.end_headers()
+        path = self._normalized_path()
+        if path in ("/", "/health"):
+            self._send_bytes(200, head_only=True)
+        else:
+            self._send_bytes(404, head_only=True)
 
     def log_message(self, format, *args):
         return
@@ -69,7 +88,7 @@ def start_health_server():
         _health_server_started = True
     try:
         server = HTTPServer(("0.0.0.0", PORT), HealthHandler)
-        logger.info("Health server bound and listening on 0.0.0.0:%s", PORT)
+        logger.info("Health server bound and listening on 0.0.0.0:%s (GET/HEAD / and /health -> 200 OK)", PORT)
         server.serve_forever()
     except Exception as e:
         logger.exception("Health server crashed: %s", e)
@@ -92,10 +111,27 @@ GEMINI_API_KEY = (
 )
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 
-CHANNEL_ID = "@ObserveStatistics"
-ADMIN_USERNAME = "Ayush_4020"
+CHANNEL_ID = os.environ.get("CHANNEL_ID", "@ObserveStatistics").strip()
+ADMIN_CHAT_ID = int(os.environ.get("ADMIN_CHAT_ID", "7461858589").strip())
 BOT_USERNAME = os.environ.get("BOT_USERNAME", "TheObserverAI_bot").lstrip("@")
-DAILY_USER_LIMIT = 20
+
+# Public DM toggle: default False keeps Gemini quota safe while keeping code ready to re-enable via env var
+PUBLIC_DM_ENABLED = os.environ.get("PUBLIC_DM_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
+
+# Optional comma-separated numeric group/supergroup chat IDs allowed for comment tagging (empty = allow any group)
+_raw_allowed_groups = os.environ.get("ALLOWED_GROUP_IDS", "").strip()
+ALLOWED_GROUP_IDS = set()
+for _gid in _raw_allowed_groups.split(","):
+    _gid = _gid.strip()
+    if _gid:
+        try:
+            ALLOWED_GROUP_IDS.add(int(_gid))
+        except ValueError:
+            logger.warning("Ignoring invalid ALLOWED_GROUP_IDS entry: %s", _gid)
+
+GROUP_USER_COOLDOWN_SEC = max(1, int(os.environ.get("GROUP_USER_COOLDOWN_SEC", "12").strip()))
+DAILY_USER_LIMIT = int(os.environ.get("DAILY_USER_LIMIT", "20").strip())
+HEARTBEAT_INTERVAL_SEC = max(60, int(os.environ.get("HEARTBEAT_INTERVAL_SEC", "900").strip()))
 
 # Verified active, non-deprecated models (all support free tier)
 DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"]
@@ -106,10 +142,27 @@ GEMINI_TIMEOUT_MS = 45_000
 MAX_CHAT_HISTORY_MESSAGES = 16  # 8 user/assistant turns
 BOT_SIGNATURE = "📊 @ObserveStatistics"
 
+PUBLIC_DM_DISABLED_MSG = (
+    "Namaste! 📊 Public DM chat aur commands abhi band hain.\n\n"
+    "Daily data, science facts aur quizzes ke liye hamara channel join karein:\n"
+    "👉 https://t.me/ObserveStatistics\n\n"
+    "Kisi channel post par sawaal ho to wahan comments mein @TheObserverAI_bot ko tag karein!"
+)
+
 # Auto-disabled if key is on Free Tier (where Search Grounding tool is unavailable)
 _SEARCH_GROUNDING_AVAILABLE = True
 _CHANNEL_MEMORY_CACHE = {"ts": 0.0, "text": ""}
 _CHANNEL_MEMORY_TTL = 900  # 15 minutes
+
+_poll_state = {
+    "started_at": time.time(),
+    "last_update_ts": None,
+    "restarts": 0,
+    "updates_seen": 0,
+    "last_error": "",
+}
+_dm_notice_last_ts = {}
+_group_user_last_ts = {}
 
 BANNED_HASHTAGS = {
     "facts", "fact", "viral", "trending", "knowledge", "daily", "interesting",
@@ -259,7 +312,7 @@ def build_chat_system_instruction():
         f"(English -> English, Hinglish -> Hinglish, Hindi Devanagari -> Hindi Devanagari with English technical terms in brackets when helpful). "
         f"Cite credible sources when sharing stats or current news (NASA, ISRO, WHO, UN, RBI, Our World in Data, etc.). "
         f"If you do not have live web search access for a breaking event from today, be honest about it instead of guessing. "
-        f"Do not use markdown ** or __ formatting; use crisp short paragraphs or bullet points (•)."
+        f"Do not use markdown ** or __ or raw LaTeX ($...$, ^, \\frac) formatting; use crisp short paragraphs or bullet points (•)."
         f"{mem_block}"
     )
 
@@ -277,7 +330,7 @@ def fetch_quick_live_news_context(query_hint=""):
     items = []
     for url in urls[:2]:
         try:
-            r = requests.get(url, timeout=6, headers={"User-Agent": "ObserverAI-Bot/2.0"})
+            r = requests.get(url, timeout=6, headers={"User-Agent": "ObserverAI-Bot/2.5"})
             if not r.ok:
                 continue
             titles = re.findall(r"<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", r.text)
@@ -310,21 +363,25 @@ def setup_default_menu():
         logger.error("Default menu setup error: %s", e)
 
 
-def sync_admin_menu(message):
-    if message.chat.type != "private":
+def sync_admin_menu(chat_id=None, message=None):
+    target_id = chat_id
+    if target_id is None and message is not None:
+        if message.chat.type != "private":
+            return
+        if not is_admin(message):
+            return
+        target_id = message.chat.id
+    if not target_id or target_id in admin_menu_synced:
         return
-    if message.chat.id in admin_menu_synced:
-        return
-    if is_admin(message):
-        try:
-            bot.set_my_commands(
-                ADMIN_COMMANDS,
-                scope=tg_types.BotCommandScopeChat(chat_id=message.chat.id),
-            )
-            admin_menu_synced.add(message.chat.id)
-            logger.info("Admin menu synced for chat_id=%s", message.chat.id)
-        except Exception as e:
-            logger.error("Admin menu setup error: %s", e)
+    try:
+        bot.set_my_commands(
+            ADMIN_COMMANDS,
+            scope=tg_types.BotCommandScopeChat(chat_id=target_id),
+        )
+        admin_menu_synced.add(target_id)
+        logger.info("Admin menu synced for chat_id=%s", target_id)
+    except Exception as e:
+        logger.error("Admin menu setup error (chat_id=%s): %s", target_id, e)
 
 
 def clean_text(text):
@@ -381,6 +438,69 @@ def safe_truncate_html(text, limit):
     while len(raw_cut) + len(suffix) > limit and raw_cut:
         raw_cut = raw_cut[:-1]
     return raw_cut.rstrip() + suffix
+
+
+def _clean_truncate(text, limit):
+    """Truncate on a word boundary so quiz questions/options never cut mid-word."""
+    text = re.sub(r"\s+", " ", str(text or "")).strip()
+    if len(text) <= limit:
+        return text
+    cut = text[: max(limit - 1, 0)].rsplit(" ", 1)[0].strip()
+    if not cut:
+        cut = text[: max(limit - 1, 0)].strip()
+    return cut.rstrip(",;:-/") + "…"
+
+
+_SUPERSCRIPT_MAP = str.maketrans("0123456789n+-", "⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ⁺⁻")
+
+
+def sanitize_quiz_text(text):
+    """Remove raw LaTeX/math markup and collapse duplicate parenthetical terms."""
+    s = str(text or "").strip()
+    # Convert simple \frac{a}{b} -> a/b
+    s = re.sub(r"\\frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}", r"\1/\2", s)
+    # Replace common LaTeX operators
+    s = (
+        s.replace("\\times", "×")
+        .replace("\\cdot", "×")
+        .replace("\\div", "÷")
+        .replace("\\infty", "infinity")
+        .replace("\\pi", "pi")
+        .replace("\\approx", "≈")
+        .replace("\\leq", "≤")
+        .replace("\\geq", "≥")
+        .replace("\\sqrt", "sqrt")
+        .replace("\\%", "%")
+    )
+    # Unwrap $...$ math delimiters
+    s = re.sub(r"\$([^$]+)\$", r"\1", s)
+    s = s.replace("$", "")
+    # Convert simple exponents like 2^n, x^2, 10^{8} -> Unicode superscript
+    s = re.sub(
+        r"\^\{?([0-9n+\-]{1,4})\}?",
+        lambda m: m.group(1).translate(_SUPERSCRIPT_MAP),
+        s,
+    )
+    # Remove leftover LaTeX braces/backslashes/markdown bold
+    s = re.sub(r"\\[a-zA-Z]+", "", s)
+    s = s.replace("{", "").replace("}", "").replace("\\", "")
+    s = re.sub(r"\*\*(.*?)\*\*", r"\1", s)
+    # Collapse duplicate parentheticals like "expected value (expected value)"
+    def _dedupe_paren(match):
+        inner = match.group(1).strip()
+        start = match.start()
+        before = s[:start].rstrip()
+        if before.lower().endswith(inner.lower()):
+            return ""
+        return match.group(0)
+    # Apply iteratively in case multiple exist
+    for _ in range(3):
+        updated = re.sub(r"\s*\(([^()]{2,60})\)", _dedupe_paren, s)
+        if updated == s:
+            break
+        s = updated
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
 
 
 def clean_hashtags(raw_tags, fallback_tags=None):
@@ -608,8 +728,9 @@ def ask_gemini(
     temperature=None,
     system_instruction=None,
     use_search=False,
-    max_retries_per_model=2,
+    max_passes=2,
 ):
+    """Fast cross-model failover: Pass 1 tries every model once immediately on 503/429 before retrying."""
     global _SEARCH_GROUNDING_AVAILABLE
     want_search = use_search and not json_mode and _SEARCH_GROUNDING_AVAILABLE
 
@@ -617,8 +738,12 @@ def ask_gemini(
     saw_rate_limit = False
     saw_block = False
 
-    for model_name in MODELS:
-        for attempt in range(1, max_retries_per_model + 1):
+    for pass_num in range(1, max_passes + 1):
+        if pass_num > 1:
+            logger.info("Gemini Pass %d/%d after brief backoff (2.0s)...", pass_num, max_passes)
+            time.sleep(2.0)
+
+        for model_name in MODELS:
             cfg_kwargs = {}
             if json_mode:
                 cfg_kwargs["response_mime_type"] = "application/json"
@@ -630,6 +755,7 @@ def ask_gemini(
                 cfg_kwargs["tools"] = [genai_types.Tool(google_search=genai_types.GoogleSearch())]
             config = genai_types.GenerateContentConfig(**cfg_kwargs) if cfg_kwargs else None
 
+            t0 = time.time()
             try:
                 resp = client.models.generate_content(
                     model=model_name,
@@ -637,54 +763,55 @@ def ask_gemini(
                     config=config,
                 )
                 text, issue = _extract_gemini_text(resp, model_name)
+                elapsed_ms = int((time.time() - t0) * 1000)
                 if text:
+                    logger.info(
+                        "Gemini OK (model=%s, pass=%d/%d, search=%s, elapsed=%dms, chars=%d)",
+                        model_name, pass_num, max_passes, want_search, elapsed_ms, len(text),
+                    )
                     return text
-                if issue and issue.startswith("blocked:"):
+                if issue and (issue.startswith("blocked:") or any(t in issue.upper() for t in ("SAFETY", "PROHIBITED", "RECITATION"))):
                     saw_block = True
                     last_err = GeminiBlockedError(f"Content blocked ({issue})")
-                    break
-                if issue and any(t in issue.upper() for t in ("SAFETY", "PROHIBITED", "RECITATION")):
-                    saw_block = True
-                    last_err = GeminiBlockedError(f"Response blocked ({issue})")
-                    break
+                    raise last_err
                 last_err = RuntimeError(f"Empty Gemini output from {model_name}: {issue}")
-                time.sleep(1.5 * attempt)
+                logger.warning("Gemini empty output (model=%s, pass=%d, issue=%s) -> switching model", model_name, pass_num, issue)
+            except GeminiBlockedError:
+                raise
             except Exception as e:
                 last_err = e
                 err_str = str(e).upper()
-                # Gracefully disable Google Search Grounding if unavailable on this API tier
+                # Gracefully disable Google Search Grounding if unavailable on this API tier / endpoint
                 if want_search and any(
                     tok in err_str
                     for tok in ("GOOGLE_SEARCH", "GROUNDING", "TOOL", "NOT SUPPORTED", "BILLING", "PERMISSION_DENIED", "FAILED_PRECONDITION")
                 ):
-                    logger.warning("Google Search Grounding unavailable on this API key tier; falling back to RSS/standard mode: %s", e)
+                    logger.warning(
+                        "Google Search Grounding unavailable on this API key tier/endpoint; switching to RSS fallback: %s",
+                        e,
+                    )
                     _SEARCH_GROUNDING_AVAILABLE = False
                     want_search = False
+                    # Retry immediately on the same model without search
+                    try:
+                        cfg_kwargs.pop("tools", None)
+                        retry_cfg = genai_types.GenerateContentConfig(**cfg_kwargs) if cfg_kwargs else None
+                        resp = client.models.generate_content(model=model_name, contents=prompt, config=retry_cfg)
+                        text, _ = _extract_gemini_text(resp, model_name)
+                        if text:
+                            return text
+                    except Exception as retry_e:
+                        last_err = retry_e
+                        logger.warning("Retry without search failed (model=%s): %s", model_name, retry_e)
                     continue
 
                 is_rate_limit = "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "QUOTA" in err_str
-                is_transient = (
-                    is_rate_limit
-                    or "503" in err_str
-                    or "UNAVAILABLE" in err_str
-                    or "500" in err_str
-                    or "DEADLINE" in err_str
-                    or "TIMEOUT" in err_str
-                )
                 if is_rate_limit:
                     saw_rate_limit = True
                 logger.warning(
-                    "Gemini call failed (model=%s, attempt=%d/%d, search=%s): %s",
-                    model_name,
-                    attempt,
-                    max_retries_per_model,
-                    want_search,
-                    e,
+                    "Gemini failed (model=%s, pass=%d/%d, search=%s) -> failing over immediately: %s",
+                    model_name, pass_num, max_passes, want_search, e,
                 )
-                if is_transient and attempt < max_retries_per_model:
-                    time.sleep(2.0 * attempt)
-                else:
-                    break
 
     if saw_block and not saw_rate_limit:
         raise GeminiBlockedError(str(last_err))
@@ -694,27 +821,65 @@ def ask_gemini(
 
 
 def format_gemini_user_error(err, message, default_msg):
-    if is_admin(message):
-        return f"Debug error: {type(err).__name__}: {str(err)[:300]}"
+    """Never leak internal stack traces or secrets to Telegram chat."""
     if isinstance(err, GeminiBlockedError):
         return "Yeh sawaal/content safety filter ki wajah se process nahi ho saka. Kripya alag tarah se poochhein."
     if isinstance(err, GeminiRateLimitError):
         return "Abhi AI quota/rate limit temporarily busy hai. 1 minute baad dobara try karein!"
+    if is_admin(message):
+        return "Temporary AI error occurred. Please check Render logs for details."
     return default_msg
 
 
 def is_admin(message):
+    """Strictly verify numeric ADMIN_CHAT_ID (never rely solely on spoofable/changeable usernames)."""
+    if message is None:
+        return False
     user = getattr(message, "from_user", None)
-    if user:
-        uname = (user.username or "").lstrip("@").lower()
-        if uname == ADMIN_USERNAME.lstrip("@").lower():
-            return True
-    sender_chat = getattr(message, "sender_chat", None)
-    if sender_chat:
-        sc_uname = (sender_chat.username or "").lstrip("@").lower()
-        if sc_uname == CHANNEL_ID.lstrip("@").lower():
-            return True
+    if user and getattr(user, "id", None) == ADMIN_CHAT_ID:
+        return True
+    chat = getattr(message, "chat", None)
+    if chat and getattr(chat, "type", None) == "private" and getattr(chat, "id", None) == ADMIN_CHAT_ID:
+        return True
     return False
+
+
+def _check_dm_allowed(message):
+    """Enforce PUBLIC_DM_ENABLED flag on ALL private DM interactions without calling Gemini."""
+    if message.chat.type != "private":
+        return True
+    if is_admin(message):
+        sync_admin_menu(message=message)
+        return True
+    if PUBLIC_DM_ENABLED:
+        return True
+
+    uid = getattr(getattr(message, "from_user", None), "id", message.chat.id)
+    now = time.time()
+    logger.info("Ignored public DM (PUBLIC_DM_ENABLED=False, user_id=%s, chat_id=%s)", uid, message.chat.id)
+    # Rate-limit static notice to once per 60s per user
+    if now - _dm_notice_last_ts.get(uid, 0.0) >= 60.0:
+        _dm_notice_last_ts[uid] = now
+        safe_reply(message, PUBLIC_DM_DISABLED_MSG)
+    return False
+
+
+def _is_group_allowed(chat_id):
+    if not ALLOWED_GROUP_IDS:
+        return True
+    return chat_id in ALLOWED_GROUP_IDS
+
+
+def _check_group_cooldown(user_id):
+    if user_id == ADMIN_CHAT_ID:
+        return True, 0
+    now = time.time()
+    last = _group_user_last_ts.get(user_id, 0.0)
+    elapsed = now - last
+    if elapsed < GROUP_USER_COOLDOWN_SEC:
+        return False, int(GROUP_USER_COOLDOWN_SEC - elapsed) + 1
+    _group_user_last_ts[user_id] = now
+    return True, 0
 
 
 def check_quota(message):
@@ -727,7 +892,7 @@ def check_quota(message):
 
     total_requests_today += 1
     if is_admin(message):
-        sync_admin_menu(message)
+        sync_admin_menu(message=message)
         return True
 
     user = getattr(message, "from_user", None)
@@ -819,70 +984,90 @@ def generate_and_send_quiz(target_chat_id, is_anonymous=False, topic_hint="", bi
 
     if bilingual_style == "hi_with_en_terms":
         lang_rule = (
-            "Write the question in clear Hindi (Devanagari) with important technical/scientific terms in English brackets, "
-            "e.g. 'गुरुत्वाकर्षण (Gravity)'. Options should also be Hindi with English technical terms where helpful."
+            "Write the question in simple Hindi (Devanagari) with important technical terms in English brackets ONLY ONCE "
+            "(e.g. 'गुरुत्वाकर्षण (Gravity)' — NEVER repeat the same English word like 'expected value (expected value)'). "
+            "Options should also be concise Hindi with English technical terms where helpful."
         )
     elif bilingual_style == "en_with_hi_hint":
         lang_rule = (
-            "Write the question in crisp English followed by a short Hindi translation after ' / ', keeping technical words in both. "
-            "Keep options concise in English (or English/Hindi if very short)."
+            "Write the question in crisp English followed by a concise easy Hindi translation after ' / '. "
+            "Keep options concise and easy to read."
         )
     else:
         lang_rule = (
-            "Write a compact bilingual English + Hindi (Devanagari) question separated by ' / ' with technical terms in both languages. "
-            "Options should include Hindi + English for technical terms when they fit under 90 chars."
+            "Write a compact bilingual English + easy Hindi (Devanagari) question separated by ' / '. "
+            "Never repeat identical words in brackets (NO 'term (term)'). "
+            "Options should include Hindi + English for technical terms only when they fit cleanly under 85 chars."
         )
 
-    prompt = (
-        f"Generate 1 interesting, 100% factually verified multiple-choice quiz question specifically about '{category}'. "
-        f"{lang_rule} "
-        f"CRITICAL LIMITS: `question` MUST be under 240 chars total; each option MUST be under 88 chars total; `explanation` under 180 chars (bilingual or crisp Hinglish/English with source). "
-        f"All 4 options MUST be distinct and plausible. Avoid cliché elementary questions (like Mercury/closest planet or Mars/Red Planet). "
-        f"Do NOT repeat any of these recently asked questions: [{avoid_list}]. "
-        f"Return a single JSON object with exact keys: "
-        f'{{"question": "...", "options": ["opt1", "opt2", "opt3", "opt4"], "correct": 0, "explanation": "..."}}'
-    )
-    raw = ask_gemini(prompt, json_mode=True, temperature=0.95)
-    data = parse_json_safe(raw)
+    for attempt in range(1, 3):
+        prompt = (
+            f"Generate 1 interesting, 100% factually verified multiple-choice quiz question specifically about '{category}'. "
+            f"{lang_rule} "
+            f"STRICT FORMATTING RULES:\n"
+            f"- NO LaTeX or math markup whatsoever (STRICTLY NO $, ^, \\frac, \\times, {{}}, or raw formulas like $2^n$). "
+            f"Write math in plain readable words or Unicode (e.g., '2 ki power n' or '2ⁿ').\n"
+            f"- NO duplicated terms in brackets like 'expected value (expected value)'.\n"
+            f"- `question` MUST be complete and under 250 chars total (never exceed 280).\n"
+            f"- Each option MUST be distinct, plausible, and under 85 chars total.\n"
+            f"- `explanation` under 185 chars with clear fact + source.\n"
+            f"- Avoid cliché elementary questions (like Mercury/closest planet or Mars/Red Planet).\n"
+            f"- Do NOT repeat: [{avoid_list}].\n"
+            f"Return ONLY JSON: "
+            f'{{"question": "...", "options": ["opt1", "opt2", "opt3", "opt4"], "correct": 0, "explanation": "..."}}'
+        )
+        raw = ask_gemini(prompt, json_mode=True, temperature=0.92)
+        data = parse_json_safe(raw)
 
-    q = str(data.get("question", "")).strip()[:255]
-    raw_opts = [str(o).strip()[:98] for o in data.get("options", []) if str(o).strip()]
-    if not q or len(raw_opts) < 2:
-        raise ValueError("Quiz question ya options adhure aaye")
-    raw_corr = int(data.get("correct", 0))
-    if raw_corr < 0 or raw_corr >= len(raw_opts):
-        raw_corr = 0
-    correct_text = raw_opts[raw_corr]
+        q = sanitize_quiz_text(data.get("question", ""))
+        if not q or len(q) > 295:
+            logger.warning("Quiz attempt %d skipped (question empty or too long: %d chars)", attempt, len(q))
+            continue
 
-    opts = []
-    seen = set()
-    for o in raw_opts:
-        key = o.lower()
-        if key not in seen:
-            seen.add(key)
-            opts.append(o)
-    opts = opts[:4]
-    if len(opts) < 2:
-        raise ValueError("Quiz options kam aaye")
+        raw_opts = [sanitize_quiz_text(o) for o in data.get("options", []) if sanitize_quiz_text(o)]
+        raw_opts = [_clean_truncate(o, 95) for o in raw_opts]
+        if len(raw_opts) < 2:
+            logger.warning("Quiz attempt %d skipped (fewer than 2 valid options)", attempt)
+            continue
 
-    corr = 0
-    for idx, o in enumerate(opts):
-        if o.lower() == correct_text.lower():
-            corr = idx
-            break
+        raw_corr = int(data.get("correct", 0))
+        if raw_corr < 0 or raw_corr >= len(raw_opts):
+            raw_corr = 0
+        correct_text = raw_opts[raw_corr]
 
-    exp = str(data.get("explanation", "")).strip()[:195]
-    bot.send_poll(
-        target_chat_id,
-        question=q,
-        options=opts,
-        type="quiz",
-        correct_option_id=corr,
-        explanation=exp,
-        is_anonymous=is_anonymous,
-    )
-    recent_quizzes[target_chat_id].append(q)
-    recent_quizzes[target_chat_id] = recent_quizzes[target_chat_id][-20:]
+        opts = []
+        seen = set()
+        for o in raw_opts:
+            key = o.lower()
+            if key not in seen:
+                seen.add(key)
+                opts.append(o)
+        opts = opts[:4]
+        if len(opts) < 2:
+            continue
+        if correct_text.lower() not in {o.lower() for o in opts}:
+            opts[-1] = correct_text
+
+        # Randomize option order so correct answer isn't stuck on index 0/1
+        random.shuffle(opts)
+        corr = next((idx for idx, o in enumerate(opts) if o.lower() == correct_text.lower()), 0)
+
+        exp = _clean_truncate(sanitize_quiz_text(data.get("explanation", "")), 195)
+        bot.send_poll(
+            target_chat_id,
+            question=q,
+            options=opts,
+            type="quiz",
+            correct_option_id=corr,
+            explanation=exp,
+            is_anonymous=is_anonymous,
+        )
+        recent_quizzes[target_chat_id].append(q)
+        recent_quizzes[target_chat_id] = recent_quizzes[target_chat_id][-20:]
+        logger.info("Sent quiz poll (chat_id=%s, style=%s, correct_idx=%d)", target_chat_id, bilingual_style, corr)
+        return
+
+    raise RuntimeError("Could not generate a clean valid quiz within Telegram limits.")
 
 
 def build_engaging_channel_post(topic_hint=""):
@@ -932,13 +1117,32 @@ def build_engaging_channel_post(topic_hint=""):
     )
 
 
+def _command_gate(message):
+    """Unified gate for public commands: blocks non-admin DMs when PUBLIC_DM_ENABLED=False and checks group allowlist."""
+    if message.chat.type == "channel":
+        return False
+    if message.chat.type == "private":
+        return _check_dm_allowed(message)
+    if not _is_group_allowed(message.chat.id):
+        logger.warning("Ignored command in disallowed group chat_id=%s", message.chat.id)
+        return False
+    user_id = getattr(getattr(message, "from_user", None), "id", 0)
+    ok, wait_s = _check_group_cooldown(user_id)
+    if not ok:
+        logger.info("Cooldown hit for group command (user_id=%s, chat_id=%s, wait=%ds)", user_id, message.chat.id, wait_s)
+        return False
+    return True
+
+
 @bot.message_handler(commands=["start", "help"])
 def handle_start(message):
-    sync_admin_menu(message)
-    logger.info("Command /start or /help from chat_id=%s", message.chat.id)
+    if not _command_gate(message):
+        return
+    sync_admin_menu(message=message)
+    logger.info("Command /start or /help from chat_id=%s type=%s", message.chat.id, message.chat.type)
     welcome = (
         "Namaste! Main Observer AI hoon (@ObserveStatistics ka assistant) 🤖📊\n\n"
-        "Aap mujhse seedhe koi bhi sawaal poochh sakte hain (live news, science, India/global stats!), ya commands use karein:\n"
+        "Aap mujhse seedhe koi bhi sawaal poochh sakte hain (ya channel comments mein @TheObserverAI_bot tag karein!), ya commands use karein:\n"
         "• /quiz [topic] - Bilingual Science, Math ya Space Quiz\n"
         "• /fact [topic] - Ek verified atrangi/rochak tathya\n"
         "• /compare [A vs B] - Do cheezon ka data comparison\n"
@@ -949,12 +1153,14 @@ def handle_start(message):
         "• Koi bhi photo bhej kar uske facts verify karwayein!"
     )
     if is_admin(message) and message.chat.type == "private":
-        welcome += "\n\n🔑 Admin Menu active ho gaya hai! Special commands ke liye /admin bhejein."
+        welcome += "\n\n🔑 Admin Menu active hai! Special commands ke liye /admin bhejein."
     safe_reply(message, welcome)
 
 
 @bot.message_handler(commands=["latest"])
 def handle_latest(message):
+    if not _command_gate(message):
+        return
     send_typing(message.chat.id)
     mem = get_channel_memory_context(force_refresh=True)
     if not mem:
@@ -966,15 +1172,16 @@ def handle_latest(message):
 @bot.message_handler(commands=["admin"])
 def handle_admin_panel(message):
     if not is_admin(message):
+        logger.warning("Unauthorized /admin attempt from user_id=%s chat_id=%s", getattr(message.from_user, "id", None), message.chat.id)
         safe_reply(message, "Yeh command sirf @ObserveStatistics ke admin ke liye hai.")
         return
-    sync_admin_menu(message)
+    sync_admin_menu(message=message)
     panel = (
         "🔑 Admin Control Panel (@ObserveStatistics)\n\n"
         "• /post [topic] - Channel par creative bilingual HTML post bhejein\n"
         "• /postquiz [topic] - Channel par bilingual quiz poll bhejein\n"
         "• /postcard [topic] - Channel par 2-Bar Comparison Card image bhejein\n"
-        "• /status - Bot uptime, search grounding & stats dekhein\n"
+        "• /status - Bot uptime, polling health, DM flag & stats dekhein\n"
         "• /resetquota - Sabhi users ka aaj ka limit reset karein\n\n"
         "Tip: Aapke Telegram Menu button mein bhi yeh saare Admin commands add ho chuke hain."
     )
@@ -986,16 +1193,31 @@ def handle_status(message):
     if not is_admin(message):
         safe_reply(message, "Yeh command sirf @ObserveStatistics ke admin ke liye hai.")
         return
-    sync_admin_menu(message)
+    sync_admin_menu(message=message)
     uptime = datetime.now(IST) - BOT_START_TIME
     hours, rem = divmod(int(uptime.total_seconds()), 3600)
     mins, _ = divmod(rem, 60)
     search_state = "Active" if _SEARCH_GROUNDING_AVAILABLE else "RSS Fallback (Free Tier)"
+    last_upd = (
+        f"{int(time.time() - _poll_state['last_update_ts'])}s ago"
+        if _poll_state["last_update_ts"]
+        else "none yet"
+    )
+    allowed_grp = (
+        ", ".join(str(g) for g in sorted(ALLOWED_GROUP_IDS))
+        if ALLOWED_GROUP_IDS
+        else "Any (not restricted)"
+    )
     status_msg = (
         f"📊 Observer AI Status\n\n"
         f"• State: Live & Running\n"
         f"• Uptime: {hours}h {mins}m\n"
         f"• Date (IST): {usage_date}\n"
+        f"• Public DM Enabled: {PUBLIC_DM_ENABLED}\n"
+        f"• Allowed Group IDs: {allowed_grp}\n"
+        f"• Group Cooldown: {GROUP_USER_COOLDOWN_SEC}s\n"
+        f"• Polling Restarts: {_poll_state['restarts']}\n"
+        f"• Updates Seen: {_poll_state['updates_seen']} (last: {last_upd})\n"
         f"• Active Users Today: {len(user_daily_usage)}\n"
         f"• Total Requests Today: {total_requests_today}\n"
         f"• Live Search Grounding: {search_state}\n"
@@ -1010,24 +1232,28 @@ def handle_reset_quota(message):
         safe_reply(message, "Yeh command sirf @ObserveStatistics ke admin ke liye hai.")
         return
     user_daily_usage.clear()
-    safe_reply(message, "✅ Sabhi users ka aaj ka daily quota reset kar diya gaya hai.")
+    _group_user_last_ts.clear()
+    safe_reply(message, "✅ Sabhi users ka aaj ka daily quota aur cooldown reset kar diya gaya hai.")
 
 
 @bot.message_handler(commands=["fact"])
 def handle_fact(message):
+    if not _command_gate(message):
+        return
     if not check_quota(message):
         safe_reply(message, "Aaj ka free limit pura ho gaya hai. Kal phir try karein!")
         return
     send_typing(message.chat.id)
     topic = get_command_arg(message, "fact") or random.choice(QUIZ_CATEGORIES)
     lang_rule = get_user_region_hint(message.from_user)
+    is_live = _looks_like_live_query(topic)
     prompt = (
         f"Share 1 surprising, atrangi, 100% factually verified fact about '{topic}'. "
         f"Start with a crisp curiosity hook with 1 emoji and cite a credible source if citing numbers. "
-        f"Reply directly in {lang_rule} without self-intro. Keep it punchy and clean, no markdown **."
+        f"Reply directly in {lang_rule} without self-intro. Keep it punchy and clean, no markdown ** or LaTeX."
     )
     try:
-        safe_reply(message, ask_gemini(prompt, temperature=0.9, use_search=_looks_like_live_query(topic)))
+        safe_reply(message, ask_gemini(prompt, temperature=0.9, use_search=is_live))
     except Exception as e:
         logger.exception("handle_fact failed: %s", e)
         safe_reply(message, format_gemini_user_error(e, message, "Abhi fact load nahi ho paaya, thodi der baad try karein."))
@@ -1035,6 +1261,8 @@ def handle_fact(message):
 
 @bot.message_handler(commands=["compare"])
 def handle_compare(message):
+    if not _command_gate(message):
+        return
     if not check_quota(message):
         safe_reply(message, "Aaj ka free limit pura ho gaya hai. Kal phir try karein!")
         return
@@ -1047,7 +1275,7 @@ def handle_compare(message):
         target = f"2-item statistical comparison in {random.choice(QUIZ_CATEGORIES)}"
     prompt = (
         f"Give a crisp, 100% factually verified {target} with exact numbers, 1-2 relevant emojis, and source. "
-        f"Reply directly in {lang_rule}. Keep it punchy and readable, no markdown **."
+        f"Reply directly in {lang_rule}. Keep it punchy and readable, no markdown ** or LaTeX."
     )
     try:
         safe_reply(message, ask_gemini(prompt, temperature=0.85, use_search=bool(topic)))
@@ -1058,6 +1286,8 @@ def handle_compare(message):
 
 @bot.message_handler(commands=["myth"])
 def handle_myth(message):
+    if not _command_gate(message):
+        return
     if not check_quota(message):
         safe_reply(message, "Aaj ka free limit pura ho gaya hai. Kal phir try karein!")
         return
@@ -1077,6 +1307,8 @@ def handle_myth(message):
 
 @bot.message_handler(commands=["explain"])
 def handle_explain(message):
+    if not _command_gate(message):
+        return
     if not check_quota(message):
         safe_reply(message, "Aaj ka free limit pura ho gaya hai. Kal phir try karein!")
         return
@@ -1088,7 +1320,7 @@ def handle_explain(message):
     prompt = (
         f"Explain '{topic}' in super simple, clear terms with 1 relatable Indian/everyday example and light tasteful emojis. "
         f"Reply in the exact same language/script as the topic text (if English, simple English; if Hinglish, Hinglish; if Hindi Devanagari, Devanagari with English technical terms in brackets). "
-        f"Keep it concise, engaging, and factually accurate, no markdown **."
+        f"Keep it concise, engaging, and factually accurate, no markdown ** or LaTeX."
     )
     try:
         safe_reply(message, ask_gemini(prompt, use_search=_looks_like_live_query(topic)))
@@ -1099,6 +1331,8 @@ def handle_explain(message):
 
 @bot.message_handler(commands=["verify", "factcheck"])
 def handle_verify(message):
+    if not _command_gate(message):
+        return
     if not check_quota(message):
         safe_reply(message, "Aaj ka free limit pura ho gaya hai. Kal phir try karein!")
         return
@@ -1128,6 +1362,8 @@ def handle_verify(message):
 
 @bot.message_handler(commands=["quiz"])
 def handle_quiz(message):
+    if not _command_gate(message):
+        return
     if not check_quota(message):
         safe_reply(message, "Aaj ka free limit pura ho gaya hai. Kal phir try karein!")
         return
@@ -1154,7 +1390,7 @@ def handle_admin_post(message):
         safe_reply(message, f"✅ Post {CHANNEL_ID} par publish ho gaya!")
     except Exception as e:
         logger.exception("handle_admin_post failed: %s", e)
-        safe_reply(message, f"Post error: {e}")
+        safe_reply(message, "Post publish failed. Please check Render logs.")
 
 
 @bot.message_handler(commands=["postquiz"])
@@ -1169,7 +1405,7 @@ def handle_admin_postquiz(message):
         safe_reply(message, f"✅ Bilingual quiz poll {CHANNEL_ID} par publish ho gaya!")
     except Exception as e:
         logger.exception("handle_admin_postquiz failed: %s", e)
-        safe_reply(message, f"Postquiz error: {e}")
+        safe_reply(message, "Quiz publish failed. Please check Render logs.")
 
 
 @bot.message_handler(commands=["postcard"])
@@ -1216,13 +1452,67 @@ def handle_admin_postcard(message):
         safe_reply(message, f"✅ Comparison card {CHANNEL_ID} par publish ho gaya!")
     except Exception as e:
         logger.exception("handle_admin_postcard failed: %s", e)
-        safe_reply(message, f"Postcard error: {e}")
+        safe_reply(message, "Comparison card publish failed. Please check Render logs.")
+
+
+def _extract_mentions_from_entities(text, entities):
+    if not text or not entities:
+        return []
+    mentions = []
+    for ent in entities:
+        if getattr(ent, "type", None) == "mention":
+            start = getattr(ent, "offset", 0)
+            length = getattr(ent, "length", 0)
+            # Telegram offsets use UTF-16 code units
+            try:
+                encoded = text.encode("utf-16-le")
+                val = encoded[start * 2 : (start + length) * 2].decode("utf-16-le", errors="ignore")
+                mentions.append(val.lower())
+            except Exception:
+                mentions.append(text[start : start + length].lower())
+    return mentions
+
+
+def _is_bot_mentioned_or_replied(message):
+    text = message.text or message.caption or ""
+    entities = message.entities or message.caption_entities or []
+    bot_tag = f"@{BOT_USERNAME.lower()}"
+
+    entity_mentions = _extract_mentions_from_entities(text, entities)
+    if bot_tag in entity_mentions or bot_tag in text.lower():
+        return True, "mention"
+
+    replied = getattr(message, "reply_to_message", None)
+    if replied and getattr(replied, "from_user", None):
+        if BOT_ID and replied.from_user.id == BOT_ID:
+            return True, "reply_to_bot_id"
+        if (replied.from_user.username or "").lower() == BOT_USERNAME.lower():
+            return True, "reply_to_bot_username"
+    return False, "none"
 
 
 @bot.message_handler(content_types=["photo"])
 def handle_photo(message):
     if message.chat.type == "channel":
         return
+    if message.chat.type == "private":
+        if not _check_dm_allowed(message):
+            return
+    else:
+        if not _is_group_allowed(message.chat.id):
+            logger.warning("Ignored photo in disallowed group chat_id=%s", message.chat.id)
+            return
+        triggered, reason = _is_bot_mentioned_or_replied(message)
+        if not triggered:
+            logger.info("Ignored group photo without mention/reply (chat_id=%s)", message.chat.id)
+            return
+        uid = getattr(getattr(message, "from_user", None), "id", 0)
+        ok, wait_s = _check_group_cooldown(uid)
+        if not ok:
+            logger.info("Group photo cooldown hit (user_id=%s, wait=%ds)", uid, wait_s)
+            return
+        logger.info("Processing group photo (%s, chat_id=%s)", reason, message.chat.id)
+
     if not check_quota(message):
         safe_reply(message, "Aaj ka free limit pura ho gaya hai. Kal phir try karein!")
         return
@@ -1249,52 +1539,88 @@ def handle_photo(message):
         safe_reply(message, format_gemini_user_error(e, message, "Photo analyze karne mein abhi dikkat aayi. Thodi der baad try karein."))
 
 
-def _should_reply_to_text(message):
+def _should_handle_text(message):
     if message.chat.type == "channel":
         return False
     text = (message.text or "").strip()
     if not text or text.startswith("/"):
         return False
     if message.chat.type == "private":
-        return True
-    bot_tag = f"@{BOT_USERNAME.lower()}"
-    if bot_tag in text.lower():
-        return True
-    replied = getattr(message, "reply_to_message", None)
-    if replied and getattr(replied, "from_user", None):
-        if BOT_ID and replied.from_user.id == BOT_ID:
-            return True
-        if (replied.from_user.username or "").lower() == BOT_USERNAME.lower():
-            return True
-    return False
+        return True  # Handled with PUBLIC_DM_ENABLED gate inside handle_chat_message
+    return True  # Evaluate & log group/comment messages inside handle_chat_message
 
 
 # Keep this catch-all chat handler LAST so it never shadows commands or quiz handlers.
-@bot.message_handler(content_types=["text"], func=_should_reply_to_text)
+@bot.message_handler(content_types=["text"], func=_should_handle_text)
 def handle_chat_message(message):
+    chat_id = message.chat.id
+    chat_type = message.chat.type
+    user = getattr(message, "from_user", None)
+    user_id = getattr(user, "id", 0)
+    raw_text = (message.text or "").strip()
+
+    if chat_type == "private":
+        if not _check_dm_allowed(message):
+            return
+        thread_key = chat_id
+        user_text = raw_text
+    else:
+        if not _is_group_allowed(chat_id):
+            logger.warning("Ignored group message in disallowed chat_id=%s (user_id=%s)", chat_id, user_id)
+            return
+        triggered, trigger_reason = _is_bot_mentioned_or_replied(message)
+        if not triggered:
+            logger.info(
+                "Ignored group/comment msg (no mention/reply, chat_id=%s, thread_id=%s, user_id=%s)",
+                chat_id,
+                getattr(message, "message_thread_id", None),
+                user_id,
+            )
+            return
+        ok, wait_s = _check_group_cooldown(user_id)
+        if not ok:
+            logger.info(
+                "Group cooldown hit (user_id=%s, chat_id=%s, wait=%ds, reason=%s)",
+                user_id, chat_id, wait_s, trigger_reason,
+            )
+            return
+        user_text = re.sub(rf"@{re.escape(BOT_USERNAME)}\b", "", raw_text, flags=re.IGNORECASE).strip()
+        if not user_text:
+            safe_reply(message, "Boliye! Is post ya topic par kya poochhna chahte hain? 😊")
+            return
+        replied = getattr(message, "reply_to_message", None)
+        thread_id = getattr(message, "message_thread_id", None) or (replied.message_id if replied else message.message_id)
+        thread_key = (chat_id, thread_id)
+        logger.info(
+            "Handling group/comment tag (chat_id=%s, thread_id=%s, user_id=%s, trigger=%s, has_reply_ctx=%s)",
+            chat_id, thread_id, user_id, trigger_reason, bool(replied),
+        )
+
     if not check_quota(message):
         safe_reply(message, "Aaj ka free limit pura ho gaya hai. Kal phir try karein!")
         return
 
-    user_text = (message.text or "").strip()
-    if message.chat.type in ("group", "supergroup"):
-        user_text = re.sub(rf"@{re.escape(BOT_USERNAME)}\b", "", user_text, flags=re.IGNORECASE).strip()
-        if not user_text:
-            safe_reply(message, "Boliye! Main aapki kya madad kar sakta hoon? 😊")
-            return
-
-    chat_id = message.chat.id
-    logger.info("Chat message received (chat_id=%s, type=%s, len=%d)", chat_id, message.chat.type, len(user_text))
+    logger.info("Chat message accepted (chat_id=%s, type=%s, user_id=%s, len=%d)", chat_id, chat_type, user_id, len(user_text))
     send_typing(chat_id)
+
+    # Inject channel post / replied message context for comment threads (and private replies!)
+    replied = getattr(message, "reply_to_message", None)
+    reply_ctx = ""
+    if replied:
+        replied_body = (replied.text or replied.caption or "").strip()[:2000]
+        if replied_body:
+            reply_ctx = f"\n\n[Context — Channel post / message the user is replying to]:\n\"\"\"\n{replied_body}\n\"\"\""
 
     is_live = _looks_like_live_query(user_text)
     live_ctx = ""
+    rss_used = False
     if is_live and not _SEARCH_GROUNDING_AVAILABLE:
         live_headlines = fetch_quick_live_news_context(user_text)
         if live_headlines:
+            rss_used = True
             live_ctx = f"\n\n[Live Google News India/World headlines for context]:\n{live_headlines}"
 
-    history = chat_memory[chat_id]
+    history = chat_memory[thread_key]
     contents = []
     for turn in history[-(MAX_CHAT_HISTORY_MESSAGES - 2):]:
         contents.append(
@@ -1306,7 +1632,7 @@ def handle_chat_message(message):
     contents.append(
         genai_types.Content(
             role="user",
-            parts=[genai_types.Part.from_text(text=f"{user_text}{live_ctx}")],
+            parts=[genai_types.Part.from_text(text=f"{user_text}{reply_ctx}{live_ctx}")],
         )
     )
 
@@ -1319,11 +1645,14 @@ def handle_chat_message(message):
         )
         history.append({"role": "user", "text": user_text[:1500]})
         history.append({"role": "model", "text": answer[:2000]})
-        chat_memory[chat_id] = history[-MAX_CHAT_HISTORY_MESSAGES:]
+        chat_memory[thread_key] = history[-MAX_CHAT_HISTORY_MESSAGES:]
         safe_reply(message, answer)
-        logger.info("Chat reply sent (chat_id=%s, len=%d, live=%s)", chat_id, len(answer), is_live)
+        logger.info(
+            "Chat reply sent (chat_id=%s, type=%s, len=%d, live=%s, search_avail=%s, rss_used=%s)",
+            chat_id, chat_type, len(answer), is_live, _SEARCH_GROUNDING_AVAILABLE, rss_used,
+        )
     except Exception as e:
-        logger.exception("handle_chat_message failed (chat_id=%s): %s", chat_id, e)
+        logger.exception("handle_chat_message failed (chat_id=%s, type=%s): %s", chat_id, chat_type, e)
         safe_reply(
             message,
             format_gemini_user_error(
@@ -1334,8 +1663,47 @@ def handle_chat_message(message):
         )
 
 
+def _on_updates_received(updates):
+    """Lightweight update listener for polling heartbeat & visibility in Render logs."""
+    _poll_state["last_update_ts"] = time.time()
+    _poll_state["updates_seen"] += len(updates)
+    for upd in updates:
+        msg = getattr(upd, "message", None) or getattr(upd, "edited_message", None)
+        ch_post = getattr(upd, "channel_post", None)
+        if ch_post:
+            logger.info("Update channel_post (chat_id=%s, msg_id=%s)", ch_post.chat.id, ch_post.message_id)
+        elif msg and msg.chat.type in ("group", "supergroup"):
+            logger.info(
+                "Update group_msg (chat_id=%s, thread_id=%s, user_id=%s, has_text=%s)",
+                msg.chat.id,
+                getattr(msg, "message_thread_id", None),
+                getattr(getattr(msg, "from_user", None), "id", None),
+                bool(msg.text or msg.caption),
+            )
+
+
+def _heartbeat_loop():
+    while True:
+        time.sleep(HEARTBEAT_INTERVAL_SEC)
+        uptime_m = int((time.time() - _poll_state["started_at"]) // 60)
+        last_upd = (
+            f"{int(time.time() - _poll_state['last_update_ts'])}s ago"
+            if _poll_state["last_update_ts"]
+            else "none"
+        )
+        logger.info(
+            "HEARTBEAT uptime=%dm updates_seen=%d last_update=%s poll_restarts=%d public_dm=%s search_avail=%s",
+            uptime_m,
+            _poll_state["updates_seen"],
+            last_upd,
+            _poll_state["restarts"],
+            PUBLIC_DM_ENABLED,
+            _SEARCH_GROUNDING_AVAILABLE,
+        )
+
+
 def _bootstrap_telegram_metadata():
-    """Verify bot token, clear stale webhooks, and sync menu without blocking port binding."""
+    """Verify bot token, clear stale webhooks cleanly (no drop_pending_updates TypeError), and sync menus."""
     global BOT_USERNAME, BOT_ID
     try:
         me = bot.get_me()
@@ -1347,44 +1715,62 @@ def _bootstrap_telegram_metadata():
         logger.exception("Failed to verify Telegram bot identity (check TELEGRAM_BOT_TOKEN): %s", e)
 
     try:
-        bot.remove_webhook(drop_pending_updates=False)
-        logger.info("Cleared any existing Telegram webhook before polling.")
+        bot.delete_webhook(drop_pending_updates=False)
+        logger.info("Cleared any existing Telegram webhook via delete_webhook().")
+    except (TypeError, AttributeError):
+        try:
+            bot.remove_webhook()
+            logger.info("Cleared any existing Telegram webhook via remove_webhook().")
+        except Exception as e2:
+            logger.warning("remove_webhook fallback warning: %s", e2)
     except Exception as e:
-        logger.warning("remove_webhook warning: %s", e)
+        logger.warning("delete_webhook warning: %s", e)
 
     setup_default_menu()
+    sync_admin_menu(chat_id=ADMIN_CHAT_ID)
 
 
 def run_bot():
-    # Ensure health server is already listening before any network call
     ensure_health_server_running()
-    logger.info("Starting Observer AI Bot (models=%s, port=%s)", MODELS, PORT)
+    logger.info(
+        "Starting Observer AI Bot (models=%s, port=%s, admin_id=%s, public_dm=%s, allowed_groups=%s, cooldown=%ss)",
+        MODELS, PORT, ADMIN_CHAT_ID, PUBLIC_DM_ENABLED, sorted(ALLOWED_GROUP_IDS) if ALLOWED_GROUP_IDS else "any", GROUP_USER_COOLDOWN_SEC,
+    )
 
-    # Run startup Telegram metadata checks cleanly
     _bootstrap_telegram_metadata()
+    bot.set_update_listener(_on_updates_received)
+    threading.Thread(target=_heartbeat_loop, daemon=True).start()
 
-    logger.info("Entering Telegram polling loop (allowed_updates=['message', 'edited_message'])...")
+    allowed = ["message", "edited_message", "channel_post"]
+    logger.info("Entering Telegram polling loop (allowed_updates=%s)...", allowed)
     while True:
         try:
             bot.infinity_polling(
                 skip_pending=True,
                 timeout=20,
                 long_polling_timeout=20,
-                allowed_updates=["message", "edited_message"],
+                allowed_updates=allowed,
                 logger_level=logging.WARNING,
             )
+            _poll_state["restarts"] += 1
+            logger.warning("Polling loop exited unexpectedly; restarting (#%d) in 5s...", _poll_state["restarts"])
+            time.sleep(5)
         except ApiTelegramException as e:
+            _poll_state["restarts"] += 1
+            _poll_state["last_error"] = f"Telegram {e.error_code}"
             if e.error_code == 409:
                 logger.critical(
-                    "Telegram 409 Conflict! Another bot instance or webhook is active for this token. Retrying in 15s: %s",
-                    e.description,
+                    "Telegram 409 Conflict! Another bot instance or webhook is active for this token. Retrying (#%d) in 15s: %s",
+                    _poll_state["restarts"], e.description,
                 )
                 time.sleep(15)
             else:
-                logger.exception("Telegram API error in polling loop (code=%s): %s", e.error_code, e.description)
+                logger.exception("Telegram API error in polling loop (code=%s, restart=#%d): %s", e.error_code, _poll_state["restarts"], e.description)
                 time.sleep(5)
         except Exception as e:
-            logger.exception("Unexpected error in polling loop, restarting in 5s: %s", e)
+            _poll_state["restarts"] += 1
+            _poll_state["last_error"] = type(e).__name__
+            logger.exception("Unexpected error in polling loop (restart=#%d), restarting in 5s: %s", _poll_state["restarts"], e)
             time.sleep(5)
 
 
