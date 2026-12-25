@@ -81,7 +81,8 @@
     "2026-12-25_15:30",
     "2026-12-25_17:00",
     "2026-12-25_19:00",
-    "2026-12-25_20:30"
+    "2026-12-25_20:30",
+    "2026-12-25_22:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -173,7 +174,8 @@
     "india_milk_production_share",
     "ocean_rogue_wave_probability",
     "rocket_vs_maglev_speed",
-    "coffee_consumption_daily"
+    "coffee_consumption_daily",
+    "jwst_atmospheric_mirror_wasp193b"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -197,7 +199,8 @@
     "INDIA VS WORLD: MILK OUTPUT",
     "If rogue waves follow a linear wave superposition model, why do they statistically occur 4x more than expected? / यदि दुष्ट लहरें (rogue waves) रैखिक सुपरपोजिशन मॉडल का पालन करती हैं, तो वे अपेक्षा से",
     "Rocket Liftoff vs Maglev Train",
-    "The Global Morning Caffeine Rush"
+    "The Global Morning Caffeine Rush",
+    "🪞☁️ A gas giant 1,200 light-years away is as light as cotton candy—yet it acts like a cosmic mirror?"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -350,6 +353,14 @@
       "topic_key": "coffee_consumption_daily",
       "headline": "The Global Morning Caffeine Rush",
       "source": "International Coffee Organization"
+    },
+    {
+      "date": "2026-12-25",
+      "slot": "22:00",
+      "format": "live_trend",
+      "topic_key": "jwst_atmospheric_mirror_wasp193b",
+      "headline": "🪞☁️ A gas giant 1,200 light-years away is as light as cotton candy—yet it acts like a cosmic mirror?",
+      "source": "Nature Astronomy / NASA"
     }
   ]
 }
