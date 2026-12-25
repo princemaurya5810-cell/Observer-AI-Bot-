@@ -79,7 +79,8 @@
     "2026-12-24_22:00",
     "2026-12-25_13:30",
     "2026-12-25_15:30",
-    "2026-12-25_17:00"
+    "2026-12-25_17:00",
+    "2026-12-25_19:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -169,7 +170,8 @@
     "sleep_myth_8_hours",
     "ai_biology_scientific_conjectures",
     "india_milk_production_share",
-    "ocean_rogue_wave_probability"
+    "ocean_rogue_wave_probability",
+    "rocket_vs_maglev_speed"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -191,7 +193,8 @@
     "😴 Still stressing over hitting 8 hours of sleep? Your ancestors actually slept in two shifts!",
     "🧬 What happens when AI stops answering questions and starts writing 250+ unproven scientific conjectures all on its own?",
     "INDIA VS WORLD: MILK OUTPUT",
-    "If rogue waves follow a linear wave superposition model, why do they statistically occur 4x more than expected? / यदि दुष्ट लहरें (rogue waves) रैखिक सुपरपोजिशन मॉडल का पालन करती हैं, तो वे अपेक्षा से"
+    "If rogue waves follow a linear wave superposition model, why do they statistically occur 4x more than expected? / यदि दुष्ट लहरें (rogue waves) रैखिक सुपरपोजिशन मॉडल का पालन करती हैं, तो वे अपेक्षा से",
+    "Rocket Liftoff vs Maglev Train"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -328,6 +331,14 @@
       "topic_key": "ocean_rogue_wave_probability",
       "headline": "If rogue waves follow a linear wave superposition model, why do they statistically occur 4x more than expected? / यदि दुष्ट लहरें (rogue waves) रैखिक सुपरपोजिशन मॉडल का पालन करती हैं, तो वे अपेक्षा से",
       "source": ""
+    },
+    {
+      "date": "2026-12-25",
+      "slot": "19:00",
+      "format": "comparison_card",
+      "topic_key": "rocket_vs_maglev_speed",
+      "headline": "Rocket Liftoff vs Maglev Train",
+      "source": "NASA & JR Central"
     }
   ]
 }
