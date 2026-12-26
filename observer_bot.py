@@ -19,6 +19,7 @@ from telebot.apihelper import ApiTelegramException
 from PIL import Image, ImageDraw, ImageFont
 from google import genai
 from google.genai import types
+import visuals
 
 logging.basicConfig(
     level=logging.INFO,
@@ -164,22 +165,30 @@ QUIZ_THEMES = [
     "Oceanography & Extreme Nature",
 ]
 
+ADAPTIVE_CHART_THEMES = [
+    ("donut", "Global energy share / internet traffic / smartphone OS / India electricity mix / global water usage split (percentage breakdown)"),
+    ("horizontal_bar", "Multi-country or multi-category comparison (AI adoption, metro length, EV sales, R&D spend, or digital payments)"),
+    ("line_area", "Historical trend over time (global solar growth 2015-2025, India UPI growth, global temperature anomaly, internet users, or EV adoption)"),
+    ("timeline", "Space, computing, or India science milestones over time (ISRO launches, AI breakthroughs, telescope eras, or internet evolution)"),
+]
+
 SLOT_FALLBACK_TAGS = {
-    "comparison_card": ["DataComparison", "Statistics", "ObserveStatistics"],
-    "ranking_card": ["Top5Data", "GlobalRankings", "ObserveStatistics"],
-    "spotlight_card": ["MindBlowingStat", "DataInsights", "ObserveStatistics"],
-    "india_vs_world_card": ["IndiaVsWorld", "GlobalData", "ObserveStatistics"],
-    "live_trend": ["CurrentAffairs", "LiveData", "ObserveStatistics"],
-    "atrangi_stat": ["WeirdStats", "DataCuriosity", "ObserveStatistics"],
-    "science_space": ["Science", "Space", "ObserveStatistics"],
-    "engagement_post": ["ThinkAboutThis", "DataInsights", "ObserveStatistics"],
-    "stat_ranking_card": ["GlobalRankings", "Statistics", "ObserveStatistics"],
-    "science_fact": ["Science", "Discovery", "ObserveStatistics"],
-    "space_update": ["Space", "Astronomy", "ObserveStatistics"],
-    "tech_ai_news": ["Technology", "AI", "ObserveStatistics"],
-    "world_data": ["GlobalData", "WorldStats", "ObserveStatistics"],
-    "daily_digest": ["ScienceDigest", "DataInsights", "ObserveStatistics"],
-    "history_today": ["ScienceHistory", "OnThisDay", "ObserveStatistics"],
+    "adaptive_chart": ["DataViz", "ObserveStatistics"],
+    "comparison_card": ["DataComparison", "ObserveStatistics"],
+    "ranking_card": ["Top5Data", "ObserveStatistics"],
+    "spotlight_card": ["DataSpotlight", "ObserveStatistics"],
+    "india_vs_world_card": ["IndiaVsWorld", "ObserveStatistics"],
+    "live_trend": ["CurrentAffairs", "ObserveStatistics"],
+    "atrangi_stat": ["WeirdStats", "ObserveStatistics"],
+    "science_space": ["Science", "ObserveStatistics"],
+    "engagement_post": ["DataInsights", "ObserveStatistics"],
+    "stat_ranking_card": ["GlobalRankings", "ObserveStatistics"],
+    "science_fact": ["Science", "ObserveStatistics"],
+    "space_update": ["Space", "ObserveStatistics"],
+    "tech_ai_news": ["Technology", "ObserveStatistics"],
+    "world_data": ["GlobalData", "ObserveStatistics"],
+    "daily_digest": ["ScienceDigest", "ObserveStatistics"],
+    "history_today": ["ScienceHistory", "ObserveStatistics"],
 }
 
 # Fixed 10 IST posting times per day — formats are dynamically shuffled every day!
@@ -196,9 +205,9 @@ SLOT_TIMES = [
     "22:00",
 ]
 
-# Balanced 10-post daily pool (4 visual cards, 2 bilingual quizzes, 4 varied text posts)
+# Balanced 10-post daily pool (4 topic-adaptive visual cards, 2 bilingual quizzes, 4 varied text posts)
 DAILY_FORMAT_POOL = [
-    "comparison_card",
+    "adaptive_chart",
     "ranking_card",
     "spotlight_card",
     "india_vs_world_card",
@@ -210,7 +219,10 @@ DAILY_FORMAT_POOL = [
     "engagement_post",
 ]
 
-IMAGE_FORMATS = {"comparison_card", "ranking_card", "spotlight_card", "india_vs_world_card", "stat_ranking_card"}
+IMAGE_FORMATS = {
+    "adaptive_chart", "comparison_card", "ranking_card",
+    "spotlight_card", "india_vs_world_card", "stat_ranking_card",
+}
 QUIZ_FORMATS = {"poll_quiz", "math_paradox"}
 
 
@@ -470,27 +482,28 @@ def clean_hashtags(raw_tags, fallback_tags=None):
             continue
         seen.add(low)
         result.append(f"#{cleaned}")
-        if len(result) >= 5:
+        if len(result) >= 3:
             break
 
-    if len(result) < 3 and fallback_tags:
+    if len(result) < 2 and fallback_tags:
         for fb in fallback_tags:
             cleaned = re.sub(r"[^\w]", "", fb.strip().lstrip("#"), flags=re.UNICODE)
             low = cleaned.lower()
             if cleaned and low not in seen and low not in BANNED_HASHTAGS:
                 seen.add(low)
                 result.append(f"#{cleaned}")
-            if len(result) >= 3:
+            if len(result) >= 2:
                 break
-    return result[:5]
+    return result[:3]
 
 
-def format_safe_html_post(hook, body_en, body_hi, source, hashtags, slot_type="science_space", max_len=4000):
+def format_safe_html_post(hook, body_en, body_hi, source, hashtags, slot_type="science_space", cta="", max_len=4000):
     hook_clean = clean_text(hook).replace("\n", " ").strip()
     en_clean = clean_text(body_en)
     hi_clean = clean_text(body_hi)
+    cta_clean = clean_text(cta).replace("\n", " ").strip()
     src_clean = clean_text(source)
-    fallback_tags = SLOT_FALLBACK_TAGS.get(slot_type, ["Science", "DataInsights", "ObserveStatistics"])
+    fallback_tags = SLOT_FALLBACK_TAGS.get(slot_type, ["DataInsights", "ObserveStatistics"])
     tags = clean_hashtags(hashtags, fallback_tags=fallback_tags)
 
     parts = []
@@ -500,6 +513,8 @@ def format_safe_html_post(hook, body_en, body_hi, source, hashtags, slot_type="s
         parts.append(escape_html(en_clean))
     if hi_clean:
         parts.append(escape_html(hi_clean))
+    if cta_clean:
+        parts.append(f"💬 {escape_html(cta_clean)}")
     if src_clean:
         parts.append(f"<i>📌 Source: {escape_html(src_clean)}</i>")
 
@@ -974,22 +989,22 @@ def create_india_vs_world_card(headline, india_label, india_val, world_label, wo
 
 
 def editor_review_post(draft, slot_type):
-    """Step-2 Chief Editor filter: sharpens hooks, tasteful emojis, bilingual polish, or rejects weak drafts."""
+    """Step-2 Chief Editor filter: hook-driven Hindi+English mix, relatable insight, CTA, 2-3 hashtags."""
     editor_prompt = (
-        f"You are the strict Chief Editor of '@ObserveStatistics' (India + Global viral data, science & curiosity channel, inspired by top X/Twitter stats pages).\n"
+        f"You are the strict Chief Editor of '@ObserveStatistics' (India + Global viral data, science & curiosity channel).\n"
         f"Review this draft JSON for slot '{slot_type}':\n"
         f"{json.dumps(draft, ensure_ascii=False)}\n\n"
         f"EVALUATION CRITERIA:\n"
-        f"1. SCROLL-STOPPING HOOK: `hook` (<=150 chars) must stop scrolling with curiosity, contrast, or a guess-first question + 1-2 tasteful emojis. Reject/rewrite flat openings ('Did you know', 'Today we learn').\n"
-        f"2. ACCURACY & SOURCE: Every stat/claim must be factually sound and attributed to a credible source (NASA, ISRO, WHO, RBI, UN, Our World in Data, etc.).\n"
-        f"3. ENGAGING & EMOJIFIED: Crisp bullets (•), relatable India/global framing, natural context-relevant emojis (no spam!).\n"
-        f"4. FLEXIBLE LENGTH: Punchy & tight for quick stats (~under 110 words English works great), deeper only when the topic earns it. Zero fluff.\n"
-        f"5. NATURAL BILINGUAL: `body_hi` in smooth Hindi (Devanagari) with English technical terms in brackets when helpful (e.g., 'मुद्रास्फीति (Inflation)').\n"
-        f"6. HASHTAGS: 3-5 topic-specific hashtags (NO #facts #viral #trending #knowledge spam).\n\n"
+        f"1. HOOK-DRIVEN OPENING: `hook` (<=150 chars) must spark instant curiosity in a natural Hindi+English mix or crisp English with 1-2 tasteful emojis. Reject/rewrite generic openings ('Did you know', 'Today we learn').\n"
+        f"2. RELATABLE PERSPECTIVE ('Iska matlab kya hai'): Don't just dump numbers — make sure `body_en` and `body_hi` explain what the stat actually means in everyday life for Indian & global readers!\n"
+        f"3. ACCURACY & SOURCE: Every stat/claim must be factually sound and attributed to a credible source (World Bank, ITU, NASA, ISRO, WHO, RBI, UN, Our World in Data, etc.).\n"
+        f"4. ENGAGING QUESTION / CTA: Include a short, natural `cta` question inviting comments (<=95 chars, e.g. 'Aapke hisaab se agle 5 saal mein India kahan hoga?').\n"
+        f"5. FLEXIBLE LENGTH: Punchy & tight for quick stats, deeper only when the topic earns it. Zero filler.\n"
+        f"6. HASHTAGS: Strictly 2-3 relevant, topic-specific hashtags (NO #facts #viral #trending #knowledge spam).\n\n"
         f"If the topic is boring, vague, cliché, or unverified, return:\n"
         f'{{"approved": false, "reason": "short reason"}}\n'
         f"Otherwise sharpen and return:\n"
-        f'{{"approved": true, "reason": "brief note", "topic_key": "...", "hook": "...", "body_en": "...", "body_hi": "...", "source": "...", "hashtags": ["#Tag1", "#Tag2", "#Tag3"], "rss_url": "..."}}'
+        f'{{"approved": true, "reason": "brief note", "topic_key": "...", "hook": "...", "body_en": "...", "body_hi": "...", "cta": "...", "source": "...", "hashtags": ["#Tag1", "#Tag2"], "rss_url": "..."}}'
     )
     try:
         raw = ask_gemini(editor_prompt, json_mode=True, temperature=0.4)
@@ -997,7 +1012,7 @@ def editor_review_post(draft, slot_type):
         if reviewed.get("approved") is False:
             return False, None, str(reviewed.get("reason", "weak draft"))
         merged = dict(draft)
-        for k in ("topic_key", "hook", "body_en", "body_hi", "source", "hashtags", "rss_url"):
+        for k in ("topic_key", "hook", "body_en", "body_hi", "cta", "source", "hashtags", "rss_url"):
             if reviewed.get(k):
                 merged[k] = reviewed[k]
         return True, merged, str(reviewed.get("reason", "approved"))
@@ -1027,6 +1042,7 @@ def _post_image_card_with_editor(state, mode, slot_time, build_prompt_fn, render
             "hook": data.get("hook") or headline,
             "body_en": data.get("caption_en", ""),
             "body_hi": data.get("caption_hi", ""),
+            "cta": data.get("cta", ""),
             "source": data.get("source", ""),
             "hashtags": data.get("hashtags", []),
             "rss_url": "",
@@ -1037,48 +1053,118 @@ def _post_image_card_with_editor(state, mode, slot_time, build_prompt_fn, render
             rejected.append(f"{topic_key} ({headline})")
             continue
 
-        img_buf = render_fn(data, edited)
+        final_key = edited.get("topic_key") or topic_key
+        final_src = edited.get("source") or data.get("source", "")
+        final_cta = edited.get("cta") or data.get("cta", "")
+
         caption, parse_mode = format_safe_html_post(
             edited.get("hook") or headline,
             edited.get("body_en") or data.get("caption_en", ""),
             edited.get("body_hi") or data.get("caption_hi", ""),
-            edited.get("source") or data.get("source", ""),
+            final_src,
             edited.get("hashtags") or data.get("hashtags", []),
             slot_type=mode,
+            cta=final_cta,
             max_len=1010,
         )
-        safe_send_html_photo(CHANNEL_ID, img_buf, caption, parse_mode=parse_mode)
-        final_key = edited.get("topic_key") or topic_key
-        final_src = edited.get("source") or data.get("source", "")
-        record_used_topic(state, final_key, headline=headline, fmt=mode, source=final_src, slot_time=slot_time)
-        logger.info("Posted %s card: key=%s headline=%s", mode, final_key, headline)
+
+        # Safe render with graceful fallback to clean text post (never sends traceback to Telegram)
+        img_buf = None
+        rendered_kind = mode
+        try:
+            res = render_fn(data, edited)
+            if isinstance(res, tuple):
+                img_buf, rendered_kind = res
+            else:
+                img_buf = res
+        except Exception as render_err:
+            logger.exception("Image render failed for %s (%s); falling back to clean text post.", mode, render_err)
+
+        if img_buf is not None:
+            try:
+                safe_send_html_photo(CHANNEL_ID, img_buf, caption, parse_mode=parse_mode)
+                record_used_topic(state, final_key, headline=headline, fmt=f"{mode}:{rendered_kind}", source=final_src, slot_time=slot_time)
+                logger.info("Posted %s (%s): key=%s headline=%s", mode, rendered_kind, final_key, headline)
+                return
+            except Exception as send_err:
+                logger.exception("Photo send failed for %s (%s); falling back to text post.", mode, send_err)
+
+        # Text-post fallback if image render or upload fails
+        fallback_text, fb_mode = format_safe_html_post(
+            edited.get("hook") or headline,
+            edited.get("body_en") or data.get("caption_en", ""),
+            edited.get("body_hi") or data.get("caption_hi", ""),
+            final_src,
+            edited.get("hashtags") or data.get("hashtags", []),
+            slot_type=mode,
+            cta=final_cta,
+            max_len=4000,
+        )
+        safe_send_html_message(CHANNEL_ID, fallback_text, parse_mode=fb_mode)
+        record_used_topic(state, final_key, headline=headline, fmt=f"{mode}:text_fallback", source=final_src, slot_time=slot_time)
+        logger.info("Posted text fallback for %s: key=%s", mode, final_key)
         return
 
     raise RuntimeError(f"Failed to generate a fresh {mode} after {MAX_GEN_ATTEMPTS} attempts.")
+
+
+def post_adaptive_chart(state, mode="adaptive_chart", slot_time=""):
+    """Choose the best visual chart type (donut, horizontal_bar, line_area, timeline) for the topic & data."""
+    preferred_type, theme = random.choice(ADAPTIVE_CHART_THEMES)
+    def make_prompt(avoid):
+        return (
+            f"Create 1 verified, mobile-friendly infographic chart post for '@ObserveStatistics'.\n"
+            f"Preferred visual type: '{preferred_type}' (choose another ONLY if data genuinely fits it better: "
+            f"'donut' for % split, 'horizontal_bar' for category comparison, 'line_area' for trend over time, 'timeline' for milestones).\n"
+            f"Theme idea: {theme}\n"
+            f"STRICTLY AVOID: [{avoid}].\n\n"
+            f"RULES:\n"
+            f"- Image fields MUST be crisp, concise English only (no Devanagari inside image JSON fields).\n"
+            f"- For 'donut' or 'horizontal_bar': provide `items`: 3-6 entries of {{\"label\": \"...\", \"val_str\": \"...\", \"num\": 45}} (same unit; positive for donut).\n"
+            f"- For 'line_area': provide `points`: 5-9 entries of {{\"label\": \"2018\", \"num\": 12.5, \"val_str\": \"12.5%\"}}, plus optional `unit_suffix`.\n"
+            f"- For 'timeline': provide `events`: 4-5 entries of {{\"year\": \"2014\", \"label\": \"Short milestone\", \"detail\": \"1 short context line\"}}.\n"
+            f"- Caption: Hook-driven Hindi+English mix opening (`hook`), relatable 'what this means' framing (`caption_en` & `caption_hi`), short engaging question (`cta`), and 2-3 specific `hashtags`.\n"
+            f"Return ONLY JSON: "
+            f'{{"topic_key": "snake_case_id", "visual_type": "{preferred_type}", "headline": "Clear English title <=48 chars", '
+            f'"subtitle": "unit/year context <=65 chars", "items": [], "points": [], "events": [], "unit_suffix": "", '
+            f'"center_label": "", "center_sub": "", "source": "World Bank / ITU / NASA / ISRO / Our World in Data", '
+            f'"hook": "curiosity hook (Hindi+English mix + 1-2 emojis) <=125 chars", '
+            f'"caption_en": "1-2 punchy sentences explaining what the data means", '
+            f'"caption_hi": "1-2 relatable Hindi (Devanagari) sentences", '
+            f'"cta": "short engaging question <=90 chars", "hashtags": ["#Tag1", "#Tag2"]}}'
+        )
+    def render(data, edited):
+        spec = dict(data)
+        spec["source"] = edited.get("source") or data.get("source", "Verified Data")
+        return visuals.render_adaptive_visual(spec)
+    _post_image_card_with_editor(state, mode, slot_time, make_prompt, render)
 
 
 def post_comparison_card(state, mode="comparison_card", slot_time=""):
     theme = random.choice(COMPARISON_THEMES)
     def make_prompt(avoid):
         return (
-            f"Create 1 viral X-style 2-item data comparison card for '@ObserveStatistics' ({mode}).\n"
+            f"Create 1 viral side-by-side 'VS' comparison card for '@ObserveStatistics' ({mode}).\n"
             f"Theme: {theme}\n"
             f"STRICTLY AVOID Jupiter vs Earth and: [{avoid}].\n"
-            f"Ensure `num1` and `num2` are accurate numeric values in the SAME unit for fair bar lengths. "
-            f"Image text (`headline`, `item1`, `item2`, `val1_str`, `val2_str`, `subtitle`) MUST be crisp English only. "
-            f"Caption (`hook`, `caption_en`, `caption_hi`) should be engaging with tasteful emojis, and `caption_hi` in natural Hindi (Devanagari) with English technical terms if helpful.\n"
+            f"Ensure `num1` and `num2` are accurate numeric values in the SAME unit. "
+            f"Image text (`headline`, `item1`, `item2`, `val1_str`, `val2_str`, `subtitle`) MUST be crisp English only.\n"
             f"Return ONLY JSON: "
-            f'{{"topic_key": "snake_case_id", "hook": "curiosity hook + emoji <=120 chars", "headline": "English title <=46 chars", '
+            f'{{"topic_key": "snake_case_id", "hook": "curiosity hook (Hindi+English mix + emoji) <=120 chars", "headline": "English title <=46 chars", '
             f'"subtitle": "short context <=65 chars", "item1": "label 1", "val1_str": "formatted 1", "num1": 100, '
-            f'"item2": "label 2", "val2_str": "formatted 2", "num2": 45, "source": "credible source", '
-            f'"caption_en": "1-2 punchy sentences", "caption_hi": "1-2 natural Hindi sentences", "hashtags": ["#Tag1", "#Tag2", "#Tag3"]}}'
+            f'"item2": "label 2", "val2_str": "formatted 2", "num2": 45, "ratio_badge": "e.g. 2.2x", "context_line": "what it means <=90 chars", '
+            f'"source": "credible source", "caption_en": "1-2 punchy sentences explaining why this matters", '
+            f'"caption_hi": "1-2 natural Hindi sentences", "cta": "short question <=90 chars", "hashtags": ["#Tag1", "#Tag2"]}}'
         )
     def render(data, edited):
-        return create_comparison_card(
-            str(data["headline"]), str(data["item1"]), str(data["val1_str"]), data["num1"],
-            str(data["item2"]), str(data["val2_str"]), data["num2"],
-            str(edited.get("source") or data["source"]), str(data.get("subtitle", "")),
-        )
+        return visuals.render_vs_card(
+            str(data["headline"]),
+            str(data["item1"]), str(data["val1_str"]), data.get("subtitle", ""),
+            str(data["item2"]), str(data["val2_str"]), "",
+            str(edited.get("source") or data["source"]),
+            ratio_badge=str(data.get("ratio_badge") or "VS"),
+            context_line=str(data.get("context_line", "")),
+        ), "vs_card"
     _post_image_card_with_editor(state, mode, slot_time, make_prompt, render)
 
 
@@ -1086,25 +1172,24 @@ def post_ranking_card(state, mode="ranking_card", slot_time=""):
     theme = random.choice(RANKING_THEMES)
     def make_prompt(avoid):
         return (
-            f"Create 1 fascinating, 100% factually verified TOP 5 ranking leaderboard card for '@ObserveStatistics'.\n"
+            f"Create 1 fascinating, 100% factually verified TOP 5 ranking bar chart card for '@ObserveStatistics'.\n"
             f"Theme: {theme}\n"
             f"STRICTLY AVOID: [{avoid}].\n"
-            f"All 5 items must be in the SAME unit and sorted highest-to-lowest (`num`). Image labels/headline MUST be crisp English only. "
-            f"Include a punchy hook with 1 emoji and natural bilingual Hindi+English caption.\n"
+            f"All 5 items must be in the SAME unit and sorted highest-to-lowest (`num`). Image labels/headline MUST be crisp English only.\n"
             f"Return ONLY JSON: "
-            f'{{"topic_key": "snake_case_id", "hook": "curiosity hook + emoji <=120 chars", "headline": "Top 5 English title <=46 chars", '
+            f'{{"topic_key": "snake_case_id", "hook": "curiosity hook (Hindi+English mix + emoji) <=120 chars", "headline": "Top 5 English title <=46 chars", '
             f'"subtitle": "unit/year context <=65 chars", '
             f'"items": [{{"label": "Name", "val_str": "formatted", "num": 100}}, ... 5 items ...], '
-            f'"source": "credible source", "caption_en": "1-2 punchy sentences", "caption_hi": "1-2 natural Hindi sentences", '
-            f'"hashtags": ["#Tag1", "#Tag2", "#Tag3"]}}'
+            f'"source": "credible source", "caption_en": "1-2 punchy sentences explaining the takeaway", '
+            f'"caption_hi": "1-2 natural Hindi sentences", "cta": "short question <=90 chars", "hashtags": ["#Tag1", "#Tag2"]}}'
         )
     def render(data, edited):
         items = data.get("items") or []
-        if len(items) < 3:
-            raise ValueError("Ranking card requires at least 3 items")
-        return create_ranking_card(
+        if len(items) < 2:
+            raise ValueError("Ranking card requires at least 2 items")
+        return visuals.render_ranking_card(
             str(data["headline"]), items, str(edited.get("source") or data["source"]), str(data.get("subtitle", ""))
-        )
+        ), "ranking"
     _post_image_card_with_editor(state, mode, slot_time, make_prompt, render)
 
 
@@ -1112,22 +1197,23 @@ def post_spotlight_card(state, mode="spotlight_card", slot_time=""):
     theme = random.choice(SPOTLIGHT_THEMES)
     def make_prompt(avoid):
         return (
-            f"Create 1 X/Twitter-style viral SINGLE BIG STAT spotlight card for '@ObserveStatistics'.\n"
+            f"Create 1 bold SINGLE BIG STAT spotlight card for '@ObserveStatistics'.\n"
             f"Theme: {theme}\n"
             f"STRICTLY AVOID: [{avoid}].\n"
             f"Pick ONE jaw-dropping, verified number (`hero_stat`, short like '14.6 Bn' or '99.8%' or '4.2 sec') with a clear unit (`hero_unit`). "
-            f"Image fields MUST be English only. Caption has curiosity hook + emoji + crisp bilingual insight.\n"
+            f"Image fields MUST be English only.\n"
             f"Return ONLY JSON: "
-            f'{{"topic_key": "snake_case_id", "hook": "curiosity hook + emoji <=120 chars", "headline": "Clear English title <=48 chars", '
+            f'{{"topic_key": "snake_case_id", "hook": "curiosity hook (Hindi+English mix + emoji) <=120 chars", "headline": "Clear English title <=48 chars", '
             f'"hero_stat": "BIG NUMBER <=12 chars", "hero_unit": "what it measures <=36 chars", '
             f'"context_line": "1 crisp relatable takeaway <=95 chars", "source": "credible source", '
-            f'"caption_en": "1-2 punchy sentences", "caption_hi": "1-2 natural Hindi sentences", "hashtags": ["#Tag1", "#Tag2", "#Tag3"]}}'
+            f'"caption_en": "1-2 punchy sentences explaining what this means", '
+            f'"caption_hi": "1-2 natural Hindi sentences", "cta": "short question <=90 chars", "hashtags": ["#Tag1", "#Tag2"]}}'
         )
     def render(data, edited):
-        return create_spotlight_card(
+        return visuals.render_spotlight_card(
             str(data["headline"]), str(data["hero_stat"]), str(data["hero_unit"]),
             str(data.get("context_line", "")), str(edited.get("source") or data["source"]),
-        )
+        ), "spotlight"
     _post_image_card_with_editor(state, mode, slot_time, make_prompt, render)
 
 
@@ -1135,24 +1221,28 @@ def post_india_vs_world_card(state, mode="india_vs_world_card", slot_time=""):
     theme = random.choice(INDIA_WORLD_THEMES)
     def make_prompt(avoid):
         return (
-            f"Create 1 viral, verified 'INDIA vs WORLD' split comparison stat card for '@ObserveStatistics'.\n"
+            f"Create 1 viral, verified 'INDIA vs WORLD' side-by-side VS stat card for '@ObserveStatistics'.\n"
             f"Theme: {theme}\n"
             f"STRICTLY AVOID: [{avoid}].\n"
             f"Image fields MUST be crisp English only. Give a punchy ratio/share badge (`ratio_badge`, e.g. '49% Share' or '12x Faster').\n"
             f"Return ONLY JSON: "
-            f'{{"topic_key": "snake_case_id", "hook": "curiosity hook + emoji <=120 chars", "headline": "English title <=46 chars", '
+            f'{{"topic_key": "snake_case_id", "hook": "curiosity hook (Hindi+English mix + emoji) <=120 chars", "headline": "English title <=46 chars", '
             f'"india_val": "short stat", "india_label": "what it is <=35 chars", '
             f'"world_val": "short stat", "world_label": "what it is <=35 chars", '
             f'"ratio_badge": "short badge <=14 chars", "context_line": "1 relatable insight <=95 chars", '
-            f'"source": "credible source", "caption_en": "1-2 punchy sentences", "caption_hi": "1-2 natural Hindi sentences", '
-            f'"hashtags": ["#Tag1", "#Tag2", "#Tag3"]}}'
+            f'"source": "credible source", "caption_en": "1-2 punchy sentences explaining what this means", '
+            f'"caption_hi": "1-2 natural Hindi sentences", "cta": "short question <=90 chars", "hashtags": ["#Tag1", "#Tag2"]}}'
         )
     def render(data, edited):
-        return create_india_vs_world_card(
-            str(data["headline"]), str(data["india_label"]), str(data["india_val"]),
-            str(data["world_label"]), str(data["world_val"]), str(data.get("ratio_badge", "VS")),
-            str(data.get("context_line", "")), str(edited.get("source") or data["source"]),
-        )
+        return visuals.render_vs_card(
+            str(data["headline"]),
+            "INDIA", str(data["india_val"]), str(data["india_label"]),
+            "WORLD", str(data["world_val"]), str(data["world_label"]),
+            str(edited.get("source") or data["source"]),
+            ratio_badge=str(data.get("ratio_badge", "VS")),
+            context_line=str(data.get("context_line", "")),
+            badge="INDIA vs WORLD  |  DATA SNAPSHOT",
+        ), "vs_card"
     _post_image_card_with_editor(state, mode, slot_time, make_prompt, render)
 
 
@@ -1356,16 +1446,16 @@ def post_text_slot(state, slot_type, slot_time=""):
             f"{context_block}\n\n"
             f"STRICTLY AVOID ALL of these previously posted topics/headlines:\n[{avoid}]\n\n"
             f"CREATIVE & EDITORIAL RULES:\n"
-            f"1. SCROLL-STOPPING HOOK: First line (`hook`, <=150 chars) with 1-2 tasteful emojis — surprising contrast, atrangi stat, or guess-first question. NO flat 'Did you know' openings.\n"
-            f"2. ENGAGING & EMOJIFIED: Use crisp bullet points (•), vivid comparisons, and tasteful emojis where they add punch (no spam!).\n"
-            f"3. CREDIBLE SOURCE: Always cite a credible source in `source` (NASA, ISRO, WHO, RBI, UN, Our World in Data, Phys.org, ScienceDaily, etc.).\n"
-            f"4. QUALITY-FIRST, FLEXIBLE LENGTH: Punchy & tight for quick stats (~under 110 words English works great), slightly deeper only when the topic deserves it. Zero filler.\n"
+            f"1. HOOK-DRIVEN OPENING: First line (`hook`, <=150 chars) in a natural Hindi+English mix (or sharp English) with 1-2 tasteful emojis — surprising contrast, atrangi stat, or guess-first question. NO flat 'Did you know' openings.\n"
+            f"2. RELATABLE PERSPECTIVE ('Iska matlab kya hai'): Don't just dump raw numbers — explain clearly what the stat means in everyday life for Indian & global readers!\n"
+            f"3. CREDIBLE SOURCE: Always cite a credible source in `source` (World Bank, ITU, NASA, ISRO, WHO, RBI, UN, Our World in Data, Phys.org, ScienceDaily, etc.).\n"
+            f"4. QUALITY-FIRST, FLEXIBLE LENGTH: Punchy & tight for quick stats (~under 110 words English works great), deeper only when the topic deserves it. Zero filler.\n"
             f"5. NATURAL BILINGUAL: Write `body_hi` in smooth, natural Hindi (Devanagari) with English technical terms in brackets when helpful.\n"
-            f"6. RELEVANT HASHTAGS: 3-5 genuinely topic-specific hashtags (NO generic spam like #facts #viral #trending #knowledge).\n"
-            f"7. Do NOT beg for likes/shares/subscribes.\n\n"
+            f"6. ENGAGING QUESTION / CTA: Write a short, natural `cta` question (<=95 chars) inviting readers to reply in comments.\n"
+            f"7. HASHTAGS: Strictly 2-3 genuinely topic-specific hashtags (NO #facts #viral #trending #knowledge spam).\n\n"
             f"Return ONLY JSON: "
             f'{{"topic_key": "snake_case_id", "hook": "...", "body_en": "...", "body_hi": "...", '
-            f'"source": "...", "hashtags": ["#Tag1", "#Tag2", "#Tag3"], "rss_url": ""}}'
+            f'"cta": "...", "source": "...", "hashtags": ["#Tag1", "#Tag2"], "rss_url": ""}}'
         )
 
         raw = ask_gemini(prompt, json_mode=True, temperature=0.9)
@@ -1391,6 +1481,7 @@ def post_text_slot(state, slot_type, slot_time=""):
         final_hook = str(final_draft.get("hook") or hook).strip()
         final_url = str(final_draft.get("rss_url") or rss_url).strip()
         final_src = str(final_draft.get("source") or "").strip()
+        final_cta = str(final_draft.get("cta") or "").strip()
 
         formatted, parse_mode = format_safe_html_post(
             final_hook,
@@ -1399,6 +1490,7 @@ def post_text_slot(state, slot_type, slot_time=""):
             final_src,
             final_draft.get("hashtags", []),
             slot_type=slot_type,
+            cta=final_cta,
             max_len=4000,
         )
         safe_send_html_message(CHANNEL_ID, formatted, parse_mode=parse_mode)
@@ -1418,7 +1510,9 @@ def is_due(now_ist, time_str):
 
 
 def dispatch_slot(state, slot_to_run, slot_time=""):
-    if slot_to_run == "comparison_card":
+    if slot_to_run == "adaptive_chart":
+        post_adaptive_chart(state, mode=slot_to_run, slot_time=slot_time)
+    elif slot_to_run == "comparison_card":
         post_comparison_card(state, mode=slot_to_run, slot_time=slot_time)
     elif slot_to_run in ("ranking_card", "stat_ranking_card"):
         post_ranking_card(state, mode="ranking_card", slot_time=slot_time)

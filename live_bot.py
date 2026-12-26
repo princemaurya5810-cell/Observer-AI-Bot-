@@ -20,6 +20,7 @@ from telebot.apihelper import ApiTelegramException
 from PIL import Image, ImageDraw, ImageFont
 from google import genai
 from google.genai import types as genai_types
+import visuals
 
 # Configure unbuffered stdout logging immediately for Render
 logging.basicConfig(
@@ -522,27 +523,28 @@ def clean_hashtags(raw_tags, fallback_tags=None):
             continue
         seen.add(low)
         result.append(f"#{cleaned}")
-        if len(result) >= 5:
+        if len(result) >= 3:
             break
 
-    if len(result) < 3 and fallback_tags:
+    if len(result) < 2 and fallback_tags:
         for fb in fallback_tags:
             cleaned = re.sub(r"[^\w]", "", fb.strip().lstrip("#"), flags=re.UNICODE)
             low = cleaned.lower()
             if cleaned and low not in seen and low not in BANNED_HASHTAGS:
                 seen.add(low)
                 result.append(f"#{cleaned}")
-            if len(result) >= 3:
+            if len(result) >= 2:
                 break
-    return result[:5]
+    return result[:3]
 
 
-def format_channel_html_post(hook, body_en, body_hi, source, hashtags, max_len=4000):
+def format_channel_html_post(hook, body_en, body_hi, source, hashtags, cta="", max_len=4000):
     hook_clean = clean_text(hook).replace("\n", " ").strip()
     en_clean = clean_text(body_en)
     hi_clean = clean_text(body_hi)
+    cta_clean = clean_text(cta).replace("\n", " ").strip()
     src_clean = clean_text(source)
-    tags = clean_hashtags(hashtags, fallback_tags=["ObserveStatistics", "DataInsights", "Science"])
+    tags = clean_hashtags(hashtags, fallback_tags=["DataInsights", "ObserveStatistics"])
 
     parts = []
     if hook_clean:
@@ -551,6 +553,8 @@ def format_channel_html_post(hook, body_en, body_hi, source, hashtags, max_len=4
         parts.append(escape_html(en_clean))
     if hi_clean:
         parts.append(escape_html(hi_clean))
+    if cta_clean:
+        parts.append(f"💬 {escape_html(cta_clean)}")
     if src_clean:
         parts.append(f"<i>📌 Source: {escape_html(src_clean)}</i>")
 
@@ -929,51 +933,11 @@ def load_font(size, bold=False):
 
 
 def create_comparison_card(headline, item1, val1_str, num1, item2, val2_str, num2, source_text):
-    W, H = 1080, 640
-    img = Image.new("RGB", (W, H), "#090E1A")
-    draw = ImageDraw.Draw(img)
-
-    for x in range(0, W, 60):
-        draw.line([(x, 0), (x, H)], fill="#10182B", width=1)
-    for y in range(0, H, 60):
-        draw.line([(0, y), (W, y)], fill="#10182B", width=1)
-
-    draw.rounded_rectangle([36, 32, W - 36, H - 32], radius=24, outline="#1E293B", width=2)
-
-    f_tag = load_font(22, bold=True)
-    f_head = load_font(36, bold=True)
-    f_label = load_font(27, bold=True)
-    f_val = load_font(32, bold=True)
-    f_foot = load_font(20, bold=False)
-
-    draw.text((72, 62), "OBSERVE STATISTICS  |  DATA COMPARISON", fill="#38BDF8", font=f_tag)
-    draw.text((72, 112), headline[:48], fill="#F8FAFC", font=f_head)
-
-    n1 = abs(safe_float(num1))
-    n2 = abs(safe_float(num2))
-    max_val = max(n1, n2, 1.0)
-    bar_max_w = 936
-    w1 = max(int((n1 / max_val) * bar_max_w), 40)
-    w2 = max(int((n2 / max_val) * bar_max_w), 40)
-
-    draw.text((72, 210), item1[:34], fill="#CBD5E1", font=f_label)
-    draw.text((W - 72, 210), val1_str[:20], fill="#38BDF8", font=f_val, anchor="ra")
-    draw.rounded_rectangle([72, 256, 72 + bar_max_w, 312], radius=14, fill="#111827")
-    draw.rounded_rectangle([72, 256, 72 + w1, 312], radius=14, fill="#0EA5E9")
-
-    draw.text((72, 365), item2[:34], fill="#CBD5E1", font=f_label)
-    draw.text((W - 72, 365), val2_str[:20], fill="#F59E0B", font=f_val, anchor="ra")
-    draw.rounded_rectangle([72, 411, 72 + bar_max_w, 467], radius=14, fill="#111827")
-    draw.rounded_rectangle([72, 411, 72 + w2, 467], radius=14, fill="#F59E0B")
-
-    draw.line([(72, 535), (W - 72, 535)], fill="#1E293B", width=2)
-    draw.text((72, 558), f"Source: {source_text[:45]}", fill="#94A3B8", font=f_foot)
-    draw.text((W - 72, 558), "@ObserveStatistics", fill="#38BDF8", font=f_foot, anchor="ra")
-
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    buf.seek(0)
-    return buf
+    items = [
+        {"label": item1, "val_str": val1_str, "num": num1},
+        {"label": item2, "val_str": val2_str, "num": num2},
+    ]
+    return visuals.render_horizontal_bar(headline, items, source_text, badge="DATA COMPARISON  |  A vs B")
 
 
 def generate_and_send_quiz(target_chat_id, is_anonymous=False, topic_hint="", bilingual_style="auto"):
@@ -1078,16 +1042,17 @@ def build_engaging_channel_post(topic_hint=""):
     live_block = f"\nLive headlines for context:\n{live_ctx}\n" if live_ctx else ""
 
     draft_prompt = (
-        f"You are the lead writer for '@ObserveStatistics' (viral X/Twitter-style science, space, India & global data channel). "
+        f"You are the lead writer for '@ObserveStatistics' (India & global data, science, space & curiosity channel). "
         f"Write a creative, relatable bilingual Telegram post about: '{subject}'.\n{live_block}\n"
         f"QUALITY RULES:\n"
-        f"1. SCROLL-STOPPING HOOK: First line (`hook`, <=150 chars) with 1-2 tasteful emojis — surprising contrast, atrangi stat, or guess-first question. NO 'Did you know' openings.\n"
-        f"2. ENGAGING & EMOJIFIED: Use crisp bullet points (•) and natural context-appropriate emojis (don't spam!). Frame for India + Global curiosity.\n"
-        f"3. CREDIBLE SOURCE: Attribute stats/facts cleanly (NASA, ISRO, WHO, RBI, UN, Our World in Data, etc.).\n"
+        f"1. HOOK-DRIVEN OPENING: First line (`hook`, <=150 chars) in a natural Hindi+English mix (or sharp English) with 1-2 tasteful emojis — surprising contrast, atrangi stat, or guess-first question. NO 'Did you know' openings.\n"
+        f"2. RELATABLE PERSPECTIVE ('Iska matlab kya hai'): Don't just state numbers — explain clearly what the stat means in everyday life for Indian & global readers!\n"
+        f"3. CREDIBLE SOURCE: Attribute stats/facts cleanly (World Bank, ITU, NASA, ISRO, WHO, RBI, UN, Our World in Data, etc.).\n"
         f"4. FLEXIBLE LENGTH: Punchy & sharp (~under 110 words English works well), deeper only if topic warrants it.\n"
         f"5. NATURAL BILINGUAL: Write `body_hi` in natural Hindi (Devanagari) with English technical terms in brackets when helpful.\n"
-        f"6. HASHTAGS: 3-5 topic-specific hashtags (no generic spam like #facts #viral #trending).\n"
-        f"Return ONLY a JSON object with keys: hook, body_en, body_hi, source, hashtags."
+        f"6. ENGAGING QUESTION / CTA: Short natural `cta` question (<=95 chars) inviting comments.\n"
+        f"7. HASHTAGS: Strictly 2-3 topic-specific hashtags (no generic spam like #facts #viral #trending).\n"
+        f"Return ONLY a JSON object with keys: hook, body_en, body_hi, cta, source, hashtags."
     )
     draft_raw = ask_gemini(draft_prompt, json_mode=True, temperature=0.88)
     draft = parse_json_safe(draft_raw)
@@ -1095,9 +1060,9 @@ def build_engaging_channel_post(topic_hint=""):
     editor_prompt = (
         f"You are the strict Chief Editor of '@ObserveStatistics'. Review and sharpen this draft JSON:\n"
         f"{json.dumps(draft, ensure_ascii=False)}\n"
-        f"Check hook punchiness, tasteful emojis, factual accuracy/source, natural Hindi (Devanagari) with English technical terms, "
-        f"flexible tight length, and 3-5 topic-specific hashtags. "
-        f"Return ONLY the improved JSON object with keys: hook, body_en, body_hi, source, hashtags."
+        f"Check hook punchiness (Hindi+English mix), relatable 'what this means' perspective, credible source, "
+        f"short engaging `cta` question, flexible tight length, and strictly 2-3 topic-specific hashtags. "
+        f"Return ONLY the improved JSON object with keys: hook, body_en, body_hi, cta, source, hashtags."
     )
     try:
         edited_raw = ask_gemini(editor_prompt, json_mode=True, temperature=0.45)
@@ -1113,6 +1078,7 @@ def build_engaging_channel_post(topic_hint=""):
         draft.get("body_hi", ""),
         draft.get("source", ""),
         draft.get("hashtags", []),
+        cta=draft.get("cta", ""),
         max_len=4000,
     )
 
@@ -1416,43 +1382,63 @@ def handle_admin_postcard(message):
     send_typing(message.chat.id)
     topic = get_command_arg(message, "postcard") or random.choice(QUIZ_CATEGORIES)
     prompt = (
-        f"Create 1 fresh, 100% factually verified 2-item statistical comparison card for '{topic}'. "
-        f"Return a single JSON object with exact keys: "
-        f'{{"hook": "curiosity-driven bold headline with 1 emoji <=120 chars, no Did you know", '
-        f'"headline": "English card title max 45 chars", '
-        f'"item1": "English label 1", "val1_str": "formatted number 1", "num1": 100, '
-        f'"item2": "English label 2", "val2_str": "formatted number 2", "num2": 45, '
-        f'"source": "NASA / ISRO / World Bank / UN / Our World in Data etc", '
-        f'"caption_en": "1-2 crisp sentences with surprising contrast and 1 emoji", '
-        f'"caption_hi": "1-2 crisp natural sentences in Hindi (Devanagari) with English technical terms if helpful", '
-        f'"hashtags": ["#Tag1", "#Tag2", "#Tag3"]}}'
+        f"Create 1 fresh, verified, mobile-friendly infographic visual for '@ObserveStatistics' about: '{topic}'.\n"
+        f"Choose the BEST `visual_type` for the data:\n"
+        f"- 'donut': percentage split / share composition (provide `items`: 3-6 positive {{\"label\", \"val_str\", \"num\"}})\n"
+        f"- 'horizontal_bar': category or country comparison (provide `items`: 2-6 {{\"label\", \"val_str\", \"num\"}})\n"
+        f"- 'line_area': trend over time / historical data (provide `points`: 5-9 {{\"label\", \"num\", \"val_str\"}}, optional `unit_suffix`)\n"
+        f"- 'timeline': historical milestones (provide `events`: 4-5 {{\"year\", \"label\", \"detail\"}})\n"
+        f"- 'vs_card': two-entity comparison (provide `left_name`, `left_val`, `left_label`, `right_name`, `right_val`, `right_label`, `ratio_badge`, `context_line`)\n"
+        f"- 'spotlight': single shocking statistic (provide `hero_stat`, `hero_unit`, `context_line`)\n"
+        f"- 'ranking': Top 5 ranked list (provide `items`: 5 {{\"label\", \"val_str\", \"num\"}} sorted high-to-low)\n"
+        f"Image fields MUST be crisp English only. Caption uses hook-driven Hindi+English mix, relatable meaning, short `cta` question, and 2-3 `hashtags`.\n"
+        f"Return ONLY JSON: "
+        f'{{"visual_type": "horizontal_bar", "headline": "English title <=46 chars", "subtitle": "context <=65 chars", '
+        f'"items": [], "points": [], "events": [], "unit_suffix": "", "center_label": "", "center_sub": "", '
+        f'"left_name": "", "left_val": "", "left_label": "", "right_name": "", "right_val": "", "right_label": "", "ratio_badge": "VS", '
+        f'"hero_stat": "", "hero_unit": "", "context_line": "", '
+        f'"source": "World Bank / ITU / NASA / ISRO / UN / Our World in Data", '
+        f'"hook": "curiosity hook (Hindi+English mix + emoji) <=120 chars", '
+        f'"caption_en": "1-2 crisp sentences explaining what this means", '
+        f'"caption_hi": "1-2 natural Hindi sentences", "cta": "short question <=90 chars", "hashtags": ["#Tag1", "#Tag2"]}}'
     )
     try:
         raw = ask_gemini(prompt, json_mode=True, temperature=0.85)
         data = parse_json_safe(raw)
-        img_buf = create_comparison_card(
-            str(data["headline"]),
-            str(data["item1"]),
-            str(data["val1_str"]),
-            data["num1"],
-            str(data["item2"]),
-            str(data["val2_str"]),
-            data["num2"],
-            str(data["source"]),
-        )
         caption, parse_mode = format_channel_html_post(
-            data.get("hook") or data["headline"],
+            data.get("hook") or data.get("headline", topic),
             data.get("caption_en", ""),
             data.get("caption_hi", ""),
             data.get("source", ""),
             data.get("hashtags", []),
+            cta=data.get("cta", ""),
             max_len=1010,
         )
-        safe_send_channel_photo(CHANNEL_ID, img_buf, caption, parse_mode=parse_mode)
-        safe_reply(message, f"✅ Comparison card {CHANNEL_ID} par publish ho gaya!")
+        img_buf = None
+        rendered_kind = "visual"
+        try:
+            img_buf, rendered_kind = visuals.render_adaptive_visual(data)
+        except Exception as render_err:
+            logger.exception("handle_admin_postcard render failed (%s); falling back to text post.", render_err)
+
+        if img_buf is not None:
+            safe_send_channel_photo(CHANNEL_ID, img_buf, caption, parse_mode=parse_mode)
+            safe_reply(message, f"✅ Adaptive chart ({rendered_kind}) {CHANNEL_ID} par publish ho gaya!")
+        else:
+            fb_text, fb_mode = format_channel_html_post(
+                data.get("hook") or data.get("headline", topic),
+                data.get("caption_en", ""),
+                data.get("caption_hi", ""),
+                data.get("source", ""),
+                data.get("hashtags", []),
+                cta=data.get("cta", ""),
+                max_len=4000,
+            )
+            safe_send_channel(CHANNEL_ID, fb_text, parse_mode=fb_mode)
+            safe_reply(message, f"✅ Chart render failed, clean text post {CHANNEL_ID} par publish kar diya (details Render logs mein).")
     except Exception as e:
         logger.exception("handle_admin_postcard failed: %s", e)
-        safe_reply(message, "Comparison card publish failed. Please check Render logs.")
+        safe_reply(message, "Visual post publish failed. Please check Render logs.")
 
 
 def _extract_mentions_from_entities(text, entities):
