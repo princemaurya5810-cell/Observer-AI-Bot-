@@ -85,7 +85,8 @@
     "2026-12-25_22:00",
     "2026-12-26_12:00",
     "2026-12-26_15:30",
-    "2026-12-26_17:00"
+    "2026-12-26_17:00",
+    "2026-12-26_19:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -181,7 +182,8 @@
     "jwst_atmospheric_mirror_wasp193b",
     "commute_lifetime_stuck_traffic",
     "global_food_waste_impact",
-    "isro_polix_crab_nebula"
+    "isro_polix_crab_nebula",
+    "ai_persuasion_mind_change"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -209,14 +211,16 @@
     "🪞☁️ A gas giant 1,200 light-years away is as light as cotton candy—yet it acts like a cosmic mirror?",
     "Ever feel like your entire life is spent staring at a car bumper or auto meter? 🤯🚗",
     "Ever feel guilty about that unfinished dinner? 🍽️ Your leftover plate is part of a global problem bigger than any country's economy.",
-    "🚀 India just became only the 2nd nation on Earth to map X-rays from deep space! 🌌"
+    "🚀 India just became only the 2nd nation on Earth to map X-rays from deep space! 🌌",
+    "🤖 Just 5 mins of chatting with an AI can shatter false beliefs! The catch? People folded fastest when they thought it was a human. 🤯"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
     "https://ourworldindata.org/egg-production-kills-more-animals-than-beef-pork-and-lamb-combined",
     "https://news.google.com/rss/articles/CBMirwFBVV95cUxOMnFaVW81dHN2TFpEWnhUbkRHemNyVWRZYmRFam1TcE92QXZFSDdnNmpnT0xnMWlkbmJsdWZLNGlZM2w2RmpTb0lBWngybVNvMWh2aHJkTFhNTGVOdUNjVUxqQkdXMjJTNE0xNVdYTkRHdFE1N0tuUGg0djEydFZiakN3V2xsU1I5WlhzNE1TcjRvUUtpVzN5U2tiVnlJazFmaEhwZFkzVU4yX2xvMDd30gG3AUFVX3lxTFBReHpxem9FenVWajhBUFN4dFRWT3huQXN3SzUzLUd3QXNldXZBaTVfLTNCWVZkTTZ5Z3FXdWJCYllVV3pleEZjaUo3SlVBZVl1RGhwNXBTbkQ1SnM3YU84OWo1UW1TS3ZOT285YmdhWDZmVG9rclhhX3p3X2JPWEFfLWNzVkYzaUhrb1NKTHB1NURIQUt0U0hSdWswa3k3NVRkMFdMUWU5Nnk2TGhKSFBwMC1QTUE5SQ?oc=5",
     "https://news.google.com/rss/articles/CBMivgFBVV95cUxOWEsyZ3lFelJkNHB4bnlpdTZaMjZHM2tDWU90QmFaS2lXb0I1XzR6VFpZSHJXNDZPX1hnSGVPc0F0U0R5U1JIYVRnYkUxQjNlRVBWdXRtQ2hJM1hiU3JJWGRVWVN4dUphS3ExbG5wMThOYnViQVQwUFlVNnFZa3lQbmUxUC11TWpCRkY2b2dURFhDbUgwVk92NHNUSGtYTDZYZzBpUFlzSmY2Z1NRSTF1RWUycjlqSm9OZWxWX3N30gHDAUFVX3lxTFBhYW0wUWMxSnZMYTdGSjlsWU9zZTlKbEdVYWpsUmRUb1dsU2YwaXFjNEIzcUw2eUNlZVNYY01zWEdBUF9oT3FHSTlDYlVST0MyQ1B6cHdRbGZGTkZFS1A2ZmJuZ012RTh5eWYtYjBWbVZGR3UtcV8zajN2dkswazJ1Q1Zqb1dBeWVjSmg3WkdPM04wekVwNGhyUWpSSTJQLTZVcURSYnBxYU5rRUs4VC1fZmwyTVN3MC0wblVjdnhzQjJIRQ?oc=5",
-    "https://www.technologyreview.com/2026/12/21/1154381/why-biologists-sense-an-ai-reckoning-ahead/"
+    "https://www.technologyreview.com/2026/12/21/1154381/why-biologists-sense-an-ai-reckoning-ahead/",
+    "https://www.sciencedaily.com/releases/2026/12/261223070758.htm"
   ],
   "recent_posts": [
     {
@@ -394,6 +398,14 @@
       "topic_key": "isro_polix_crab_nebula",
       "headline": "🚀 India just became only the 2nd nation on Earth to map X-rays from deep space! 🌌",
       "source": "ISRO Official Mission Briefs"
+    },
+    {
+      "date": "2026-12-26",
+      "slot": "19:00",
+      "format": "science_space",
+      "topic_key": "ai_persuasion_mind_change",
+      "headline": "🤖 Just 5 mins of chatting with an AI can shatter false beliefs! The catch? People folded fastest when they thought it was a human. 🤯",
+      "source": "ScienceDaily"
     }
   ]
 }
