@@ -87,7 +87,8 @@
     "2026-12-26_15:30",
     "2026-12-26_17:00",
     "2026-12-26_19:00",
-    "2026-12-26_20:30"
+    "2026-12-26_20:30",
+    "2026-12-26_22:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -185,7 +186,8 @@
     "global_food_waste_impact",
     "isro_polix_crab_nebula",
     "ai_persuasion_mind_change",
-    "global_e_waste_surge"
+    "global_e_waste_surge",
+    "india_space_telescope_milestones"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -215,7 +217,8 @@
     "Ever feel guilty about that unfinished dinner? 🍽️ Your leftover plate is part of a global problem bigger than any country's economy.",
     "🚀 India just became only the 2nd nation on Earth to map X-rays from deep space! 🌌",
     "🤖 Just 5 mins of chatting with an AI can shatter false beliefs! The catch? People folded fastest when they thought it was a human. 🤯",
-    "The Global E-Waste Crisis"
+    "The Global E-Waste Crisis",
+    "India's Space Astronomy Era"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -417,6 +420,14 @@
       "topic_key": "global_e_waste_surge",
       "headline": "The Global E-Waste Crisis",
       "source": "Global E-waste Monitor"
+    },
+    {
+      "date": "2026-12-26",
+      "slot": "22:00",
+      "format": "adaptive_chart:timeline",
+      "topic_key": "india_space_telescope_milestones",
+      "headline": "India's Space Astronomy Era",
+      "source": "ISRO"
     }
   ]
 }
