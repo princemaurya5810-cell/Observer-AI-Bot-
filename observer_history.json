@@ -82,7 +82,8 @@
     "2026-12-25_17:00",
     "2026-12-25_19:00",
     "2026-12-25_20:30",
-    "2026-12-25_22:00"
+    "2026-12-25_22:00",
+    "2026-12-26_12:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -175,7 +176,8 @@
     "ocean_rogue_wave_probability",
     "rocket_vs_maglev_speed",
     "coffee_consumption_daily",
-    "jwst_atmospheric_mirror_wasp193b"
+    "jwst_atmospheric_mirror_wasp193b",
+    "commute_lifetime_stuck_traffic"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -200,7 +202,8 @@
     "If rogue waves follow a linear wave superposition model, why do they statistically occur 4x more than expected? / यदि दुष्ट लहरें (rogue waves) रैखिक सुपरपोजिशन मॉडल का पालन करती हैं, तो वे अपेक्षा से",
     "Rocket Liftoff vs Maglev Train",
     "The Global Morning Caffeine Rush",
-    "🪞☁️ A gas giant 1,200 light-years away is as light as cotton candy—yet it acts like a cosmic mirror?"
+    "🪞☁️ A gas giant 1,200 light-years away is as light as cotton candy—yet it acts like a cosmic mirror?",
+    "Ever feel like your entire life is spent staring at a car bumper or auto meter? 🤯🚗"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -361,6 +364,14 @@
       "topic_key": "jwst_atmospheric_mirror_wasp193b",
       "headline": "🪞☁️ A gas giant 1,200 light-years away is as light as cotton candy—yet it acts like a cosmic mirror?",
       "source": "Nature Astronomy / NASA"
+    },
+    {
+      "date": "2026-12-26",
+      "slot": "12:00",
+      "format": "atrangi_stat",
+      "topic_key": "commute_lifetime_stuck_traffic",
+      "headline": "Ever feel like your entire life is spent staring at a car bumper or auto meter? 🤯🚗",
+      "source": "Urban Mobility & Global Commute Index"
     }
   ]
 }
