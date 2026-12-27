@@ -92,7 +92,8 @@
     "2026-12-27_12:00",
     "2026-12-27_15:30",
     "2026-12-27_17:00",
-    "2026-12-27_19:00"
+    "2026-12-27_19:00",
+    "2026-12-27_22:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -195,7 +196,8 @@
     "global_internet_traffic_energy",
     "cows_vs_sharks_fatalities",
     "top_smartphone_users_by_country",
-    "early_universe_galaxies_jwst"
+    "early_universe_galaxies_jwst",
+    "icmr_ai_tuberculosis_screening"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -230,7 +232,8 @@
     "Powering the Global Net",
     "🐄 You are 20x more likely to be killed by a cow than a shark! 🦈🤯",
     "Top 5 Countries by Smartphone Users",
-    "🚀 Just 1 billion years after the Big Bang, the universe was already building cosmic giants! 🤯"
+    "🚀 Just 1 billion years after the Big Bang, the universe was already building cosmic giants! 🤯",
+    "🏥 4 days to 15 minutes! How AI is revolutionizing TB screening in India’s deepest tribal pockets. ⚡"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -239,17 +242,10 @@
     "https://news.google.com/rss/articles/CBMivgFBVV95cUxOWEsyZ3lFelJkNHB4bnlpdTZaMjZHM2tDWU90QmFaS2lXb0I1XzR6VFpZSHJXNDZPX1hnSGVPc0F0U0R5U1JIYVRnYkUxQjNlRVBWdXRtQ2hJM1hiU3JJWGRVWVN4dUphS3ExbG5wMThOYnViQVQwUFlVNnFZa3lQbmUxUC11TWpCRkY2b2dURFhDbUgwVk92NHNUSGtYTDZYZzBpUFlzSmY2Z1NRSTF1RWUycjlqSm9OZWxWX3N30gHDAUFVX3lxTFBhYW0wUWMxSnZMYTdGSjlsWU9zZTlKbEdVYWpsUmRUb1dsU2YwaXFjNEIzcUw2eUNlZVNYY01zWEdBUF9oT3FHSTlDYlVST0MyQ1B6cHdRbGZGTkZFS1A2ZmJuZ012RTh5eWYtYjBWbVZGR3UtcV8zajN2dkswazJ1Q1Zqb1dBeWVjSmg3WkdPM04wekVwNGhyUWpSSTJQLTZVcURSYnBxYU5rRUs4VC1fZmwyTVN3MC0wblVjdnhzQjJIRQ?oc=5",
     "https://www.technologyreview.com/2026/12/21/1154381/why-biologists-sense-an-ai-reckoning-ahead/",
     "https://www.sciencedaily.com/releases/2026/12/261223070758.htm",
-    "https://phys.org/news/2026-12-intensely-star-galaxies-universe-billion.html"
+    "https://phys.org/news/2026-12-intensely-star-galaxies-universe-billion.html",
+    "https://news.google.com/rss/articles/CBMihgFBVV95cUxPaUx0UEw0eVRHWDdQRF9IdGNPcFVFZ292WEEwdUtMOHdQZWtHN1VtNUJyVUtfdjlZYUwzVlZFM1hqd1RMbXRPRUs1RFhORHRhQTBTcnBLdVhUZlcyNEZub3hvTDBsSFA5a01pYnF3d3FCeUpJYlpMeUxiN0txS1BkU1VUX1JmQdIBhgFBVV95cUxNWUlfYkpFb2NjRnNkeVNBaUVjcldZR0pnbEZFZS1VRjFTdDdMQkkzQjR5UFlLLXR1OVkzYklTMS1YXzNNZVdOX3RqUzIwQmJSMFFWWjdWSE9lMmI1QTBHNTEzeW1XdW9qSUs5SlZablBydmNiSzJoVEJQQW9IaVI2UHUzclBWUQ?oc=5"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-23",
-      "slot": "19:00",
-      "format": "atrangi_stat",
-      "topic_key": "atrangi_phone_bacteria_stat",
-      "headline": "📱 Your smartphone screen carries 10x more bacteria than a toilet seat! 🚽 Gross, right?",
-      "source": "University of Arizona Microbiology Department"
-    },
     {
       "date": "2026-12-23",
       "slot": "20:30",
@@ -441,6 +437,14 @@
       "topic_key": "early_universe_galaxies_jwst",
       "headline": "🚀 Just 1 billion years after the Big Bang, the universe was already building cosmic giants! 🤯",
       "source": "Phys.org"
+    },
+    {
+      "date": "2026-12-27",
+      "slot": "22:00",
+      "format": "live_trend",
+      "topic_key": "icmr_ai_tuberculosis_screening",
+      "headline": "🏥 4 days to 15 minutes! How AI is revolutionizing TB screening in India’s deepest tribal pockets. ⚡",
+      "source": "Indian Journal of Medical Research / ICMR"
     }
   ]
 }
