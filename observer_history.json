@@ -88,7 +88,8 @@
     "2026-12-26_17:00",
     "2026-12-26_19:00",
     "2026-12-26_20:30",
-    "2026-12-26_22:00"
+    "2026-12-26_22:00",
+    "2026-12-27_12:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -187,7 +188,8 @@
     "isro_polix_crab_nebula",
     "ai_persuasion_mind_change",
     "global_e_waste_surge",
-    "india_space_telescope_milestones"
+    "india_space_telescope_milestones",
+    "global_internet_traffic_energy"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -218,7 +220,8 @@
     "🚀 India just became only the 2nd nation on Earth to map X-rays from deep space! 🌌",
     "🤖 Just 5 mins of chatting with an AI can shatter false beliefs! The catch? People folded fastest when they thought it was a human. 🤯",
     "The Global E-Waste Crisis",
-    "India's Space Astronomy Era"
+    "India's Space Astronomy Era",
+    "Powering the Global Net"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -229,14 +232,6 @@
     "https://www.sciencedaily.com/releases/2026/12/261223070758.htm"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-22",
-      "slot": "22:00",
-      "format": "math_paradox:en_with_hi_hint",
-      "topic_key": "math_paradox_san_petersburgo",
-      "headline": "In the St. Petersburg Paradox, a coin is flipped until tails. Payoff doubles each time ($2^n$). What is the expected value (expected value)? / सेंट पीटर्सबर्ग विरोधाभास में, सिक्का टेल आने तक उछलता है",
-      "source": ""
-    },
     {
       "date": "2026-12-23",
       "slot": "13:30",
@@ -428,6 +423,14 @@
       "topic_key": "india_space_telescope_milestones",
       "headline": "India's Space Astronomy Era",
       "source": "ISRO"
+    },
+    {
+      "date": "2026-12-27",
+      "slot": "12:00",
+      "format": "spotlight_card:spotlight",
+      "topic_key": "global_internet_traffic_energy",
+      "headline": "Powering the Global Net",
+      "source": "International Energy Agency"
     }
   ]
 }
