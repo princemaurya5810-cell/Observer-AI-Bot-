@@ -9,7 +9,7 @@ import random
 import logging
 import threading
 from urllib.parse import urlparse
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 
@@ -31,7 +31,22 @@ logging.basicConfig(
 )
 logger = logging.getLogger("ObserverAI")
 
-PORT = int(os.environ.get("PORT", "10000"))
+
+def _safe_int_env(name, default, minimum=None):
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        val = int(raw)
+    except ValueError:
+        logger.warning("Invalid integer env var %s=%r; using default %s", name, raw, default)
+        return default
+    if minimum is not None:
+        val = max(minimum, val)
+    return val
+
+
+PORT = _safe_int_env("PORT", 10000, minimum=1)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 HISTORY_FILE = os.path.join(BASE_DIR, "observer_history.json")
 GITHUB_HISTORY_RAW_URL = os.environ.get(
@@ -81,6 +96,11 @@ _health_server_started = False
 _health_server_lock = threading.Lock()
 
 
+class _HealthHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
 def start_health_server():
     global _health_server_started
     with _health_server_lock:
@@ -88,7 +108,7 @@ def start_health_server():
             return
         _health_server_started = True
     try:
-        server = HTTPServer(("0.0.0.0", PORT), HealthHandler)
+        server = _HealthHTTPServer(("0.0.0.0", PORT), HealthHandler)
         logger.info("Health server bound and listening on 0.0.0.0:%s (GET/HEAD / and /health -> 200 OK)", PORT)
         server.serve_forever()
     except Exception as e:
@@ -113,7 +133,7 @@ GEMINI_API_KEY = (
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 
 CHANNEL_ID = os.environ.get("CHANNEL_ID", "@ObserveStatistics").strip()
-ADMIN_CHAT_ID = int(os.environ.get("ADMIN_CHAT_ID", "7461858589").strip())
+ADMIN_CHAT_ID = _safe_int_env("ADMIN_CHAT_ID", 7461858589)
 BOT_USERNAME = os.environ.get("BOT_USERNAME", "TheObserverAI_bot").lstrip("@")
 
 # Public DM toggle: default False keeps Gemini quota safe while keeping code ready to re-enable via env var
@@ -130,16 +150,16 @@ for _gid in _raw_allowed_groups.split(","):
         except ValueError:
             logger.warning("Ignoring invalid ALLOWED_GROUP_IDS entry: %s", _gid)
 
-GROUP_USER_COOLDOWN_SEC = max(1, int(os.environ.get("GROUP_USER_COOLDOWN_SEC", "12").strip()))
-DAILY_USER_LIMIT = int(os.environ.get("DAILY_USER_LIMIT", "20").strip())
-HEARTBEAT_INTERVAL_SEC = max(60, int(os.environ.get("HEARTBEAT_INTERVAL_SEC", "900").strip()))
+GROUP_USER_COOLDOWN_SEC = _safe_int_env("GROUP_USER_COOLDOWN_SEC", 12, minimum=1)
+DAILY_USER_LIMIT = _safe_int_env("DAILY_USER_LIMIT", 20, minimum=1)
+HEARTBEAT_INTERVAL_SEC = _safe_int_env("HEARTBEAT_INTERVAL_SEC", 900, minimum=60)
 
 # Verified active, non-deprecated models (all support free tier)
 DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"]
 _env_models = [m.strip() for m in os.environ.get("GEMINI_MODEL", "").split(",") if m.strip()]
 MODELS = _env_models if _env_models else DEFAULT_MODELS
 
-GEMINI_TIMEOUT_MS = 45_000
+GEMINI_TIMEOUT_MS = _safe_int_env("GEMINI_TIMEOUT_MS", 20_000, minimum=5_000)
 MAX_CHAT_HISTORY_MESSAGES = 16  # 8 user/assistant turns
 BOT_SIGNATURE = "📊 @ObserveStatistics"
 
@@ -786,27 +806,33 @@ def ask_gemini(
                 last_err = e
                 err_str = str(e).upper()
                 # Gracefully disable Google Search Grounding if unavailable on this API tier / endpoint
-                if want_search and any(
+                is_search_err = any(
                     tok in err_str
-                    for tok in ("GOOGLE_SEARCH", "GROUNDING", "TOOL", "NOT SUPPORTED", "BILLING", "PERMISSION_DENIED", "FAILED_PRECONDITION")
-                ):
-                    logger.warning(
-                        "Google Search Grounding unavailable on this API key tier/endpoint; switching to RSS fallback: %s",
-                        e,
-                    )
-                    _SEARCH_GROUNDING_AVAILABLE = False
-                    want_search = False
-                    # Retry immediately on the same model without search
+                    for tok in ("GOOGLE_SEARCH", "GROUNDING", "TOOL", "NOT SUPPORTED", "PERMISSION_DENIED", "FAILED_PRECONDITION")
+                )
+                is_429 = "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "QUOTA" in err_str
+                if want_search and (is_search_err or is_429):
                     try:
                         cfg_kwargs.pop("tools", None)
                         retry_cfg = genai_types.GenerateContentConfig(**cfg_kwargs) if cfg_kwargs else None
                         resp = client.models.generate_content(model=model_name, contents=prompt, config=retry_cfg)
                         text, _ = _extract_gemini_text(resp, model_name)
                         if text:
+                            _SEARCH_GROUNDING_AVAILABLE = False
+                            want_search = False
+                            logger.warning(
+                                "Google Search Grounding unavailable/quota-exhausted on this API key tier; switched to RSS fallback cleanly: %s",
+                                e,
+                            )
                             return text
                     except Exception as retry_e:
                         last_err = retry_e
                         logger.warning("Retry without search failed (model=%s): %s", model_name, retry_e)
+                    if is_search_err:
+                        _SEARCH_GROUNDING_AVAILABLE = False
+                        want_search = False
+                    elif is_429:
+                        saw_rate_limit = True
                     continue
 
                 is_rate_limit = "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "QUOTA" in err_str

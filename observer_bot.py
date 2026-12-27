@@ -48,7 +48,10 @@ DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-
 _env_models = [m.strip() for m in os.environ.get("GEMINI_MODEL", "").split(",") if m.strip()]
 MODELS = _env_models if _env_models else DEFAULT_MODELS
 
-GEMINI_TIMEOUT_MS = 60_000
+try:
+    GEMINI_TIMEOUT_MS = max(5_000, int(os.environ.get("GEMINI_TIMEOUT_MS", "25000").strip() or "25000"))
+except ValueError:
+    GEMINI_TIMEOUT_MS = 25_000
 MAX_GEN_ATTEMPTS = 3
 _SEARCH_GROUNDING_AVAILABLE = True
 
@@ -653,23 +656,31 @@ def ask_gemini(prompt, json_mode=False, temperature=None, use_search=False, max_
             except Exception as e:
                 last_err = e
                 err_str = str(e).upper()
-                if want_search and any(
+                is_search_err = any(
                     tok in err_str
-                    for tok in ("GOOGLE_SEARCH", "GROUNDING", "TOOL", "NOT SUPPORTED", "BILLING", "PERMISSION_DENIED", "FAILED_PRECONDITION")
-                ):
-                    logger.warning("Google Search Grounding unavailable on this API key tier; using RSS live feeds instead: %s", e)
-                    _SEARCH_GROUNDING_AVAILABLE = False
-                    want_search = False
+                    for tok in ("GOOGLE_SEARCH", "GROUNDING", "TOOL", "NOT SUPPORTED", "PERMISSION_DENIED", "FAILED_PRECONDITION")
+                )
+                is_429 = "429" in err_str or "RESOURCE_EXHAUSTED" in err_str or "QUOTA" in err_str
+                if want_search and (is_search_err or is_429):
                     try:
                         cfg_kwargs.pop("tools", None)
                         retry_cfg = types.GenerateContentConfig(**cfg_kwargs) if cfg_kwargs else None
                         resp = client.models.generate_content(model=model_name, contents=prompt, config=retry_cfg)
                         text, _ = _extract_gemini_text(resp, model_name)
                         if text:
+                            _SEARCH_GROUNDING_AVAILABLE = False
+                            want_search = False
+                            logger.warning(
+                                "Google Search Grounding unavailable/quota-exhausted on this API key tier; using RSS live feeds instead: %s",
+                                e,
+                            )
                             return text
                     except Exception as retry_e:
                         last_err = retry_e
                         logger.warning("Retry without search failed (model=%s): %s", model_name, retry_e)
+                    if is_search_err:
+                        _SEARCH_GROUNDING_AVAILABLE = False
+                        want_search = False
                     continue
                 logger.warning(
                     "Gemini failed (model=%s, pass=%d/%d, search=%s) -> failing over immediately: %s",
