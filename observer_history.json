@@ -90,7 +90,8 @@
     "2026-12-26_20:30",
     "2026-12-26_22:00",
     "2026-12-27_12:00",
-    "2026-12-27_15:30"
+    "2026-12-27_15:30",
+    "2026-12-27_17:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -191,7 +192,8 @@
     "global_e_waste_surge",
     "india_space_telescope_milestones",
     "global_internet_traffic_energy",
-    "cows_vs_sharks_fatalities"
+    "cows_vs_sharks_fatalities",
+    "top_smartphone_users_by_country"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -224,7 +226,8 @@
     "The Global E-Waste Crisis",
     "India's Space Astronomy Era",
     "Powering the Global Net",
-    "🐄 You are 20x more likely to be killed by a cow than a shark! 🦈🤯"
+    "🐄 You are 20x more likely to be killed by a cow than a shark! 🦈🤯",
+    "Top 5 Countries by Smartphone Users"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -235,14 +238,6 @@
     "https://www.sciencedaily.com/releases/2026/12/261223070758.htm"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-23",
-      "slot": "15:30",
-      "format": "live_trend",
-      "topic_key": "nanotech_tsmc_1_4nm",
-      "headline": "Silicon has a breaking point, and TSMC just hit it. 1.4nm chips are here—packing 300M transistors into a single square millimeter. 🚀💻",
-      "source": "Bloomberg Intelligence"
-    },
     {
       "date": "2026-12-23",
       "slot": "17:00",
@@ -434,6 +429,14 @@
       "topic_key": "cows_vs_sharks_fatalities",
       "headline": "🐄 You are 20x more likely to be killed by a cow than a shark! 🦈🤯",
       "source": "International Shark Attack File & CDC"
+    },
+    {
+      "date": "2026-12-27",
+      "slot": "17:00",
+      "format": "ranking_card:ranking",
+      "topic_key": "top_smartphone_users_by_country",
+      "headline": "Top 5 Countries by Smartphone Users",
+      "source": "Newzoo Global Market Report 2024"
     }
   ]
 }
