@@ -95,7 +95,8 @@
     "2026-12-27_19:00",
     "2026-12-27_22:00",
     "2026-12-28_13:30",
-    "2026-12-28_17:00"
+    "2026-12-28_17:00",
+    "2026-12-28_19:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -201,7 +202,8 @@
     "early_universe_galaxies_jwst",
     "icmr_ai_tuberculosis_screening",
     "quantum_gravity_flipped",
-    "india_bess_renewable_storage"
+    "india_bess_renewable_storage",
+    "upi_transaction_velocity"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -239,7 +241,8 @@
     "🚀 Just 1 billion years after the Big Bang, the universe was already building cosmic giants! 🤯",
     "🏥 4 days to 15 minutes! How AI is revolutionizing TB screening in India’s deepest tribal pockets. ⚡",
     "What if gravity could actually push instead of pull in the quantum realm? 🌌🤯",
-    "⚡ 10 GWh battery storage cross hote hi, India ban gaya Global South ka sabse fast-scaling storage market! 🔋"
+    "⚡ 10 GWh battery storage cross hote hi, India ban gaya Global South ka sabse fast-scaling storage market! 🔋",
+    "The UPI Velocity"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -253,14 +256,6 @@
     "https://news.google.com/rss/articles/CBMipgFBVV95cUxQclBrRVVEdC1qRWh2Tl8xQ2FoLVk2OHFxdjY2STNCbmUzdjJmenhTT1BhUVFrYWlEZVo0YjlkMnlIbWp4QzlRdWVGcEg4Q2dXaXJiWGlCMXFXSUYwN2pBcGhoWmtKRzBXZDN3eVdVN09kYjI0SVBTZDZQQ3Q0TGw0VXB2dVBsSXc5aXk0UlFldkxHSzF3MUhzSWxkWkJFMkVpNkQ5UDFB?oc=5"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-24",
-      "slot": "12:00",
-      "format": "comparison_card",
-      "topic_key": "india_global_metro_networks",
-      "headline": "India vs Global Metro Networks",
-      "source": "Ministry of Housing and Urban Affairs (MoHUA)"
-    },
     {
       "date": "2026-12-24",
       "slot": "15:30",
@@ -452,6 +447,14 @@
       "topic_key": "india_bess_renewable_storage",
       "headline": "⚡ 10 GWh battery storage cross hote hi, India ban gaya Global South ka sabse fast-scaling storage market! 🔋",
       "source": "Ministry of New and Renewable Energy (MNRE)"
+    },
+    {
+      "date": "2026-12-28",
+      "slot": "19:00",
+      "format": "spotlight_card:spotlight",
+      "topic_key": "upi_transaction_velocity",
+      "headline": "The UPI Velocity",
+      "source": "NPCI Data"
     }
   ]
 }
