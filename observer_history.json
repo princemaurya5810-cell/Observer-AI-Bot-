@@ -93,7 +93,8 @@
     "2026-12-27_15:30",
     "2026-12-27_17:00",
     "2026-12-27_19:00",
-    "2026-12-27_22:00"
+    "2026-12-27_22:00",
+    "2026-12-28_13:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -197,7 +198,8 @@
     "cows_vs_sharks_fatalities",
     "top_smartphone_users_by_country",
     "early_universe_galaxies_jwst",
-    "icmr_ai_tuberculosis_screening"
+    "icmr_ai_tuberculosis_screening",
+    "quantum_gravity_flipped"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -233,7 +235,8 @@
     "🐄 You are 20x more likely to be killed by a cow than a shark! 🦈🤯",
     "Top 5 Countries by Smartphone Users",
     "🚀 Just 1 billion years after the Big Bang, the universe was already building cosmic giants! 🤯",
-    "🏥 4 days to 15 minutes! How AI is revolutionizing TB screening in India’s deepest tribal pockets. ⚡"
+    "🏥 4 days to 15 minutes! How AI is revolutionizing TB screening in India’s deepest tribal pockets. ⚡",
+    "What if gravity could actually push instead of pull in the quantum realm? 🌌🤯"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -243,17 +246,10 @@
     "https://www.technologyreview.com/2026/12/21/1154381/why-biologists-sense-an-ai-reckoning-ahead/",
     "https://www.sciencedaily.com/releases/2026/12/261223070758.htm",
     "https://phys.org/news/2026-12-intensely-star-galaxies-universe-billion.html",
-    "https://news.google.com/rss/articles/CBMihgFBVV95cUxPaUx0UEw0eVRHWDdQRF9IdGNPcFVFZ292WEEwdUtMOHdQZWtHN1VtNUJyVUtfdjlZYUwzVlZFM1hqd1RMbXRPRUs1RFhORHRhQTBTcnBLdVhUZlcyNEZub3hvTDBsSFA5a01pYnF3d3FCeUpJYlpMeUxiN0txS1BkU1VUX1JmQdIBhgFBVV95cUxNWUlfYkpFb2NjRnNkeVNBaUVjcldZR0pnbEZFZS1VRjFTdDdMQkkzQjR5UFlLLXR1OVkzYklTMS1YXzNNZVdOX3RqUzIwQmJSMFFWWjdWSE9lMmI1QTBHNTEzeW1XdW9qSUs5SlZablBydmNiSzJoVEJQQW9IaVI2UHUzclBWUQ?oc=5"
+    "https://news.google.com/rss/articles/CBMihgFBVV95cUxPaUx0UEw0eVRHWDdQRF9IdGNPcFVFZ292WEEwdUtMOHdQZWtHN1VtNUJyVUtfdjlZYUwzVlZFM1hqd1RMbXRPRUs1RFhORHRhQTBTcnBLdVhUZlcyNEZub3hvTDBsSFA5a01pYnF3d3FCeUpJYlpMeUxiN0txS1BkU1VUX1JmQdIBhgFBVV95cUxNWUlfYkpFb2NjRnNkeVNBaUVjcldZR0pnbEZFZS1VRjFTdDdMQkkzQjR5UFlLLXR1OVkzYklTMS1YXzNNZVdOX3RqUzIwQmJSMFFWWjdWSE9lMmI1QTBHNTEzeW1XdW9qSUs5SlZablBydmNiSzJoVEJQQW9IaVI2UHUzclBWUQ?oc=5",
+    "https://news.google.com/rss/articles/CBMipgFBVV95cUxQclBrRVVEdC1qRWh2Tl8xQ2FoLVk2OHFxdjY2STNCbmUzdjJmenhTT1BhUVFrYWlEZVo0YjlkMnlIbWp4QzlRdWVGcEg4Q2dXaXJiWGlCMXFXSUYwN2pBcGhoWmtKRzBXZDN3eVdVN09kYjI0SVBTZDZQQ3Q0TGw0VXB2dVBsSXc5aXk0UlFldkxHSzF3MUhzSWxkWkJFMkVpNkQ5UDFB?oc=5"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-23",
-      "slot": "20:30",
-      "format": "poll_quiz:bilingual_mix",
-      "topic_key": "brine_pools_deep_ocean",
-      "headline": "What happens when an animal swims into an undersea brine pool? / समुद्र के नीचे ब्राइन पूल में तैरने पर जीव के साथ क्या होता है?",
-      "source": ""
-    },
     {
       "date": "2026-12-23",
       "slot": "22:00",
@@ -445,6 +441,14 @@
       "topic_key": "icmr_ai_tuberculosis_screening",
       "headline": "🏥 4 days to 15 minutes! How AI is revolutionizing TB screening in India’s deepest tribal pockets. ⚡",
       "source": "Indian Journal of Medical Research / ICMR"
+    },
+    {
+      "date": "2026-12-28",
+      "slot": "13:30",
+      "format": "science_space",
+      "topic_key": "quantum_gravity_flipped",
+      "headline": "What if gravity could actually push instead of pull in the quantum realm? 🌌🤯",
+      "source": "ScienceAlert"
     }
   ]
 }
