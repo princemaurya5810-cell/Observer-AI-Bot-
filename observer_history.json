@@ -97,7 +97,8 @@
     "2026-12-28_13:30",
     "2026-12-28_17:00",
     "2026-12-28_19:00",
-    "2026-12-28_22:00"
+    "2026-12-28_22:00",
+    "2026-12-29_13:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -205,7 +206,8 @@
     "quantum_gravity_flipped",
     "india_bess_renewable_storage",
     "upi_transaction_velocity",
-    "global_internet_traffic_split"
+    "global_internet_traffic_split",
+    "benfords_law_economy"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -245,7 +247,8 @@
     "What if gravity could actually push instead of pull in the quantum realm? 🌌🤯",
     "⚡ 10 GWh battery storage cross hote hi, India ban gaya Global South ka sabse fast-scaling storage market! 🔋",
     "The UPI Velocity",
-    "Who Runs the Internet?"
+    "Who Runs the Internet?",
+    "In a dataset of 1000 Indian firms' reported annual revenues, why does the digit '1' appear as the leading number ~30% of the time? / भारतीय कंपनियों के राजस्व डेटा में '1' अंक प्रमुख…"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -259,14 +262,6 @@
     "https://news.google.com/rss/articles/CBMipgFBVV95cUxQclBrRVVEdC1qRWh2Tl8xQ2FoLVk2OHFxdjY2STNCbmUzdjJmenhTT1BhUVFrYWlEZVo0YjlkMnlIbWp4QzlRdWVGcEg4Q2dXaXJiWGlCMXFXSUYwN2pBcGhoWmtKRzBXZDN3eVdVN09kYjI0SVBTZDZQQ3Q0TGw0VXB2dVBsSXc5aXk0UlFldkxHSzF3MUhzSWxkWkJFMkVpNkQ5UDFB?oc=5"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-24",
-      "slot": "17:00",
-      "format": "live_trend",
-      "topic_key": "isro_bhuvan_sar_satellite",
-      "headline": "🛰️ ISRO's new radar eye can peer straight through dense clouds and forests with 0.5m precision! 🌲☁️",
-      "source": "ISRO Official Mission Briefs & Ministry of Science and Technology (India)"
-    },
     {
       "date": "2026-12-24",
       "slot": "19:00",
@@ -458,6 +453,14 @@
       "topic_key": "global_internet_traffic_split",
       "headline": "Who Runs the Internet?",
       "source": "Sandvine Global Internet Phenomena Report"
+    },
+    {
+      "date": "2026-12-29",
+      "slot": "13:30",
+      "format": "math_paradox:en_with_hi_hint",
+      "topic_key": "benfords_law_economy",
+      "headline": "In a dataset of 1000 Indian firms' reported annual revenues, why does the digit '1' appear as the leading number ~30% of the time? / भारतीय कंपनियों के राजस्व डेटा में '1' अंक प्रमुख…",
+      "source": ""
     }
   ]
 }
