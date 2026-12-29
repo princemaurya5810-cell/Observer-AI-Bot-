@@ -1,6 +1,5 @@
 {
   "posted_slots": [
-    "2026-12-11_12:00",
     "2026-12-11_13:30",
     "2026-12-11_22:00",
     "2026-12-12_07:30",
@@ -99,7 +98,8 @@
     "2026-12-29_13:30",
     "2026-12-29_15:30",
     "2026-12-29_19:00",
-    "2026-12-29_20:30"
+    "2026-12-29_20:30",
+    "2026-12-29_22:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -211,7 +211,8 @@
     "benfords_law_economy",
     "milk_production_dominance",
     "far_uvc_indoor_air_safety",
-    "indias_solar_surge_100_gw"
+    "indias_solar_surge_100_gw",
+    "indian_railways_daily_passengers"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -255,7 +256,8 @@
     "In a dataset of 1000 Indian firms' reported annual revenues, why does the digit '1' appear as the leading number ~30% of the time? / भारतीय कंपनियों के राजस्व डेटा में '1' अंक प्रमुख…",
     "The Global Milk Powerhouse",
     "What if invisible indoor light could destroy deadly viruses before you even breathe them? 🦠✨",
-    "☀️ India just hit 100 GW of solar power! That’s enough to light up millions of homes—but how much of our peak demand is actually solar now? ⚡"
+    "☀️ India just hit 100 GW of solar power! That’s enough to light up millions of homes—but how much of our peak demand is actually solar now? ⚡",
+    "The Daily Railway Migration"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -270,14 +272,6 @@
     "https://www.technologyreview.com/2026/12/28/1151713/far-uvc-invisible-light-makes-indoor-air-safer/"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-25",
-      "slot": "13:30",
-      "format": "science_space",
-      "topic_key": "ai_biology_scientific_conjectures",
-      "headline": "🧬 What happens when AI stops answering questions and starts writing 250+ unproven scientific conjectures all on its own?",
-      "source": "MIT Technology Review"
-    },
     {
       "date": "2026-12-25",
       "slot": "15:30",
@@ -469,6 +463,14 @@
       "topic_key": "indias_solar_surge_100_gw",
       "headline": "☀️ India just hit 100 GW of solar power! That’s enough to light up millions of homes—but how much of our peak demand is actually solar now? ⚡",
       "source": "Ministry of New and Renewable Energy (MNRE)"
+    },
+    {
+      "date": "2026-12-29",
+      "slot": "22:00",
+      "format": "spotlight_card:spotlight",
+      "topic_key": "indian_railways_daily_passengers",
+      "headline": "The Daily Railway Migration",
+      "source": "Indian Railways Annual Report"
     }
   ]
 }
