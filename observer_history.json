@@ -1,6 +1,5 @@
 {
   "posted_slots": [
-    "2026-12-11_07:30",
     "2026-12-11_09:00",
     "2026-12-11_12:00",
     "2026-12-11_13:30",
@@ -99,7 +98,8 @@
     "2026-12-28_19:00",
     "2026-12-28_22:00",
     "2026-12-29_13:30",
-    "2026-12-29_15:30"
+    "2026-12-29_15:30",
+    "2026-12-29_19:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -209,7 +209,8 @@
     "upi_transaction_velocity",
     "global_internet_traffic_split",
     "benfords_law_economy",
-    "milk_production_dominance"
+    "milk_production_dominance",
+    "far_uvc_indoor_air_safety"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -251,7 +252,8 @@
     "The UPI Velocity",
     "Who Runs the Internet?",
     "In a dataset of 1000 Indian firms' reported annual revenues, why does the digit '1' appear as the leading number ~30% of the time? / भारतीय कंपनियों के राजस्व डेटा में '1' अंक प्रमुख…",
-    "The Global Milk Powerhouse"
+    "The Global Milk Powerhouse",
+    "What if invisible indoor light could destroy deadly viruses before you even breathe them? 🦠✨"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -262,17 +264,10 @@
     "https://www.sciencedaily.com/releases/2026/12/261223070758.htm",
     "https://phys.org/news/2026-12-intensely-star-galaxies-universe-billion.html",
     "https://news.google.com/rss/articles/CBMihgFBVV95cUxPaUx0UEw0eVRHWDdQRF9IdGNPcFVFZ292WEEwdUtMOHdQZWtHN1VtNUJyVUtfdjlZYUwzVlZFM1hqd1RMbXRPRUs1RFhORHRhQTBTcnBLdVhUZlcyNEZub3hvTDBsSFA5a01pYnF3d3FCeUpJYlpMeUxiN0txS1BkU1VUX1JmQdIBhgFBVV95cUxNWUlfYkpFb2NjRnNkeVNBaUVjcldZR0pnbEZFZS1VRjFTdDdMQkkzQjR5UFlLLXR1OVkzYklTMS1YXzNNZVdOX3RqUzIwQmJSMFFWWjdWSE9lMmI1QTBHNTEzeW1XdW9qSUs5SlZablBydmNiSzJoVEJQQW9IaVI2UHUzclBWUQ?oc=5",
-    "https://news.google.com/rss/articles/CBMipgFBVV95cUxQclBrRVVEdC1qRWh2Tl8xQ2FoLVk2OHFxdjY2STNCbmUzdjJmenhTT1BhUVFrYWlEZVo0YjlkMnlIbWp4QzlRdWVGcEg4Q2dXaXJiWGlCMXFXSUYwN2pBcGhoWmtKRzBXZDN3eVdVN09kYjI0SVBTZDZQQ3Q0TGw0VXB2dVBsSXc5aXk0UlFldkxHSzF3MUhzSWxkWkJFMkVpNkQ5UDFB?oc=5"
+    "https://news.google.com/rss/articles/CBMipgFBVV95cUxQclBrRVVEdC1qRWh2Tl8xQ2FoLVk2OHFxdjY2STNCbmUzdjJmenhTT1BhUVFrYWlEZVo0YjlkMnlIbWp4QzlRdWVGcEg4Q2dXaXJiWGlCMXFXSUYwN2pBcGhoWmtKRzBXZDN3eVdVN09kYjI0SVBTZDZQQ3Q0TGw0VXB2dVBsSXc5aXk0UlFldkxHSzF3MUhzSWxkWkJFMkVpNkQ5UDFB?oc=5",
+    "https://www.technologyreview.com/2026/12/28/1151713/far-uvc-invisible-light-makes-indoor-air-safer/"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-24",
-      "slot": "20:30",
-      "format": "ranking_card",
-      "topic_key": "top_languages_native_speakers",
-      "headline": "Top 5 Languages by Native Speakers",
-      "source": "Ethnologue 2023"
-    },
     {
       "date": "2026-12-24",
       "slot": "22:00",
@@ -464,6 +459,14 @@
       "topic_key": "milk_production_dominance",
       "headline": "The Global Milk Powerhouse",
       "source": "FAOSTAT (UN Food and Agriculture Organization)"
+    },
+    {
+      "date": "2026-12-29",
+      "slot": "19:00",
+      "format": "science_space",
+      "topic_key": "far_uvc_indoor_air_safety",
+      "headline": "What if invisible indoor light could destroy deadly viruses before you even breathe them? 🦠✨",
+      "source": "MIT Technology Review"
     }
   ]
 }
