@@ -1,6 +1,5 @@
 {
   "posted_slots": [
-    "2026-12-11_09:00",
     "2026-12-11_12:00",
     "2026-12-11_13:30",
     "2026-12-11_22:00",
@@ -99,7 +98,8 @@
     "2026-12-28_22:00",
     "2026-12-29_13:30",
     "2026-12-29_15:30",
-    "2026-12-29_19:00"
+    "2026-12-29_19:00",
+    "2026-12-29_20:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -210,7 +210,8 @@
     "global_internet_traffic_split",
     "benfords_law_economy",
     "milk_production_dominance",
-    "far_uvc_indoor_air_safety"
+    "far_uvc_indoor_air_safety",
+    "indias_solar_surge_100_gw"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -253,7 +254,8 @@
     "Who Runs the Internet?",
     "In a dataset of 1000 Indian firms' reported annual revenues, why does the digit '1' appear as the leading number ~30% of the time? / भारतीय कंपनियों के राजस्व डेटा में '1' अंक प्रमुख…",
     "The Global Milk Powerhouse",
-    "What if invisible indoor light could destroy deadly viruses before you even breathe them? 🦠✨"
+    "What if invisible indoor light could destroy deadly viruses before you even breathe them? 🦠✨",
+    "☀️ India just hit 100 GW of solar power! That’s enough to light up millions of homes—but how much of our peak demand is actually solar now? ⚡"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -268,14 +270,6 @@
     "https://www.technologyreview.com/2026/12/28/1151713/far-uvc-invisible-light-makes-indoor-air-safer/"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-24",
-      "slot": "22:00",
-      "format": "engagement_post",
-      "topic_key": "sleep_myth_8_hours",
-      "headline": "😴 Still stressing over hitting 8 hours of sleep? Your ancestors actually slept in two shifts!",
-      "source": "BBC History & Sleep Research Society"
-    },
     {
       "date": "2026-12-25",
       "slot": "13:30",
@@ -467,6 +461,14 @@
       "topic_key": "far_uvc_indoor_air_safety",
       "headline": "What if invisible indoor light could destroy deadly viruses before you even breathe them? 🦠✨",
       "source": "MIT Technology Review"
+    },
+    {
+      "date": "2026-12-29",
+      "slot": "20:30",
+      "format": "live_trend",
+      "topic_key": "indias_solar_surge_100_gw",
+      "headline": "☀️ India just hit 100 GW of solar power! That’s enough to light up millions of homes—but how much of our peak demand is actually solar now? ⚡",
+      "source": "Ministry of New and Renewable Energy (MNRE)"
     }
   ]
 }
