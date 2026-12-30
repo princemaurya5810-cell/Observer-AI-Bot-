@@ -1,6 +1,5 @@
 {
   "posted_slots": [
-    "2026-12-11_22:00",
     "2026-12-12_07:30",
     "2026-12-12_09:00",
     "2026-12-12_12:00",
@@ -99,7 +98,8 @@
     "2026-12-29_19:00",
     "2026-12-29_20:30",
     "2026-12-29_22:00",
-    "2026-12-30_13:30"
+    "2026-12-30_13:30",
+    "2026-12-30_15:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -213,7 +213,8 @@
     "far_uvc_indoor_air_safety",
     "indias_solar_surge_100_gw",
     "indian_railways_daily_passengers",
-    "digital_rupee_adoption"
+    "digital_rupee_adoption",
+    "the_great_human_odyssey_migration"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -259,7 +260,8 @@
     "What if invisible indoor light could destroy deadly viruses before you even breathe them? 🦠✨",
     "☀️ India just hit 100 GW of solar power! That’s enough to light up millions of homes—but how much of our peak demand is actually solar now? ⚡",
     "The Daily Railway Migration",
-    "5 million wallets in a blink! 💸 India’s Digital Rupee is no longer an experiment—it’s a financial revolution. 🚀"
+    "5 million wallets in a blink! 💸 India’s Digital Rupee is no longer an experiment—it’s a financial revolution. 🚀",
+    "Guess: How many generations back do you need to go to find an ancestor who lived outside of Africa? 🌍👣"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -275,14 +277,6 @@
     "https://news.google.com/rss/articles/CBMirgFBVV95cUxPTGE3S2FpMXMxd0JyUm5JYTE5Si13Z3lUSl9ZNV8zQUJ0Unc2TUZ2SDJaVXNuVVZkcC1mdnRlWnAwdWhoX3BoVnd0dTN3RWJ2X2NabVlGZUtYRHVXSGJ3cEZ5VzE3U19IejQwWVZ4dTZCcW84QjJaVmtzeXlOYzJ3b3lqb1c4TGZrUDFPZVE4YUpIc0ZucDA0d1kxdzQ4NWxrU0RJcmRIaEdkT0ROVFHSAbMBQVVfeXFMT0lBSkF5ZHBJdVFaa2x2bW03eUdnUWlBY3dCNU90WWxQUnlCYVF2MEZvYzU3WFNoSThVaU92SVZRclNac3Y3RlJPeGJtYUxFWGQ4THZxWHJTclpkbldGeWNkNWZLeXY2ZF96ZjEyYmZaVjF5X1hORGFwMlIzR0lLcnZaZnFMV1otSHlHYnJPWDdQMTdIb01PeTZ2djIzUV9XLWpZTjVXOEtIb2ppMjV0Yk9NeDQ?oc=5"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-25",
-      "slot": "17:00",
-      "format": "math_paradox:bilingual_mix",
-      "topic_key": "ocean_rogue_wave_probability",
-      "headline": "If rogue waves follow a linear wave superposition model, why do they statistically occur 4x more than expected? / यदि दुष्ट लहरें (rogue waves) रैखिक सुपरपोजिशन मॉडल का पालन करती हैं, तो वे अपेक्षा से",
-      "source": ""
-    },
     {
       "date": "2026-12-25",
       "slot": "19:00",
@@ -474,6 +468,14 @@
       "topic_key": "digital_rupee_adoption",
       "headline": "5 million wallets in a blink! 💸 India’s Digital Rupee is no longer an experiment—it’s a financial revolution. 🚀",
       "source": "Reserve Bank of India (RBI)"
+    },
+    {
+      "date": "2026-12-30",
+      "slot": "15:30",
+      "format": "engagement_post",
+      "topic_key": "the_great_human_odyssey_migration",
+      "headline": "Guess: How many generations back do you need to go to find an ancestor who lived outside of Africa? 🌍👣",
+      "source": "National Geographic Genographic Project / ScienceDaily"
     }
   ]
 }
