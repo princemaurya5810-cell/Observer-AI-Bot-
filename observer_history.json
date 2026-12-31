@@ -1,6 +1,5 @@
 {
   "posted_slots": [
-    "2026-12-12_13:30",
     "2026-12-12_20:30",
     "2026-12-13_07:30",
     "2026-12-13_10:30",
@@ -99,7 +98,8 @@
     "2026-12-30_15:30",
     "2026-12-30_17:00",
     "2026-12-30_19:00",
-    "2026-12-30_22:00"
+    "2026-12-30_22:00",
+    "2026-12-31_13:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -217,7 +217,8 @@
     "the_great_human_odyssey_migration",
     "plastic_consumption_rate",
     "sharks_vs_trees_time_scale",
-    "top_countries_ev_sales_2023"
+    "top_countries_ev_sales_2023",
+    "isro_astrophysics_xray_polarimetry"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -267,7 +268,8 @@
     "Guess: How many generations back do you need to go to find an ancestor who lived outside of Africa? 🌍👣",
     "The Weekly Credit Card Diet",
     "🦈 Sharks are older than trees AND Saturn's rings! Mind blown? 🤯",
-    "Top 5 Countries by EV Sales"
+    "Top 5 Countries by EV Sales",
+    "ISRO ke kis space telescope ne Black Holes ka अध्ययन karne ke liye X-ray Polarimetry ka use kiya hai?"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -283,14 +285,6 @@
     "https://news.google.com/rss/articles/CBMirgFBVV95cUxPTGE3S2FpMXMxd0JyUm5JYTE5Si13Z3lUSl9ZNV8zQUJ0Unc2TUZ2SDJaVXNuVVZkcC1mdnRlWnAwdWhoX3BoVnd0dTN3RWJ2X2NabVlGZUtYRHVXSGJ3cEZ5VzE3U19IejQwWVZ4dTZCcW84QjJaVmtzeXlOYzJ3b3lqb1c4TGZrUDFPZVE4YUpIc0ZucDA0d1kxdzQ4NWxrU0RJcmRIaEdkT0ROVFHSAbMBQVVfeXFMT0lBSkF5ZHBJdVFaa2x2bW03eUdnUWlBY3dCNU90WWxQUnlCYVF2MEZvYzU3WFNoSThVaU92SVZRclNac3Y3RlJPeGJtYUxFWGQ4THZxWHJTclpkbldGeWNkNWZLeXY2ZF96ZjEyYmZaVjF5X1hORGFwMlIzR0lLcnZaZnFMV1otSHlHYnJPWDdQMTdIb01PeTZ2djIzUV9XLWpZTjVXOEtIb2ppMjV0Yk9NeDQ?oc=5"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-26",
-      "slot": "12:00",
-      "format": "atrangi_stat",
-      "topic_key": "commute_lifetime_stuck_traffic",
-      "headline": "Ever feel like your entire life is spent staring at a car bumper or auto meter? 🤯🚗",
-      "source": "Urban Mobility & Global Commute Index"
-    },
     {
       "date": "2026-12-26",
       "slot": "15:30",
@@ -482,6 +476,14 @@
       "topic_key": "top_countries_ev_sales_2023",
       "headline": "Top 5 Countries by EV Sales",
       "source": "International Energy Agency (IEA)"
+    },
+    {
+      "date": "2026-12-31",
+      "slot": "13:30",
+      "format": "poll_quiz:hi_with_en_terms",
+      "topic_key": "isro_astrophysics_xray_polarimetry",
+      "headline": "ISRO ke kis space telescope ne Black Holes ka अध्ययन karne ke liye X-ray Polarimetry ka use kiya hai?",
+      "source": ""
     }
   ]
 }
