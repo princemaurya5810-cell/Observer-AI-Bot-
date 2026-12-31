@@ -1,6 +1,5 @@
 {
   "posted_slots": [
-    "2026-12-13_07:30",
     "2026-12-13_10:30",
     "2026-12-13_12:00",
     "2026-12-13_20:30",
@@ -99,7 +98,8 @@
     "2026-12-30_19:00",
     "2026-12-30_22:00",
     "2026-12-31_13:30",
-    "2026-12-31_15:30"
+    "2026-12-31_15:30",
+    "2026-12-31_17:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -219,7 +219,8 @@
     "sharks_vs_trees_time_scale",
     "top_countries_ev_sales_2023",
     "isro_astrophysics_xray_polarimetry",
-    "global_smartphone_os_market_share"
+    "global_smartphone_os_market_share",
+    "self_glowing_wood"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -271,7 +272,8 @@
     "🦈 Sharks are older than trees AND Saturn's rings! Mind blown? 🤯",
     "Top 5 Countries by EV Sales",
     "ISRO ke kis space telescope ne Black Holes ka अध्ययन karne ke liye X-ray Polarimetry ka use kiya hai?",
-    "Global Smartphone OS Share"
+    "Global Smartphone OS Share",
+    "💡 What if your walls could glow in the dark for years without a single watt of electricity? 🪵✨"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -284,17 +286,10 @@
     "https://news.google.com/rss/articles/CBMihgFBVV95cUxPaUx0UEw0eVRHWDdQRF9IdGNPcFVFZ292WEEwdUtMOHdQZWtHN1VtNUJyVUtfdjlZYUwzVlZFM1hqd1RMbXRPRUs1RFhORHRhQTBTcnBLdVhUZlcyNEZub3hvTDBsSFA5a01pYnF3d3FCeUpJYlpMeUxiN0txS1BkU1VUX1JmQdIBhgFBVV95cUxNWUlfYkpFb2NjRnNkeVNBaUVjcldZR0pnbEZFZS1VRjFTdDdMQkkzQjR5UFlLLXR1OVkzYklTMS1YXzNNZVdOX3RqUzIwQmJSMFFWWjdWSE9lMmI1QTBHNTEzeW1XdW9qSUs5SlZablBydmNiSzJoVEJQQW9IaVI2UHUzclBWUQ?oc=5",
     "https://news.google.com/rss/articles/CBMipgFBVV95cUxQclBrRVVEdC1qRWh2Tl8xQ2FoLVk2OHFxdjY2STNCbmUzdjJmenhTT1BhUVFrYWlEZVo0YjlkMnlIbWp4QzlRdWVGcEg4Q2dXaXJiWGlCMXFXSUYwN2pBcGhoWmtKRzBXZDN3eVdVN09kYjI0SVBTZDZQQ3Q0TGw0VXB2dVBsSXc5aXk0UlFldkxHSzF3MUhzSWxkWkJFMkVpNkQ5UDFB?oc=5",
     "https://www.technologyreview.com/2026/12/28/1151713/far-uvc-invisible-light-makes-indoor-air-safer/",
-    "https://news.google.com/rss/articles/CBMirgFBVV95cUxPTGE3S2FpMXMxd0JyUm5JYTE5Si13Z3lUSl9ZNV8zQUJ0Unc2TUZ2SDJaVXNuVVZkcC1mdnRlWnAwdWhoX3BoVnd0dTN3RWJ2X2NabVlGZUtYRHVXSGJ3cEZ5VzE3U19IejQwWVZ4dTZCcW84QjJaVmtzeXlOYzJ3b3lqb1c4TGZrUDFPZVE4YUpIc0ZucDA0d1kxdzQ4NWxrU0RJcmRIaEdkT0ROVFHSAbMBQVVfeXFMT0lBSkF5ZHBJdVFaa2x2bW03eUdnUWlBY3dCNU90WWxQUnlCYVF2MEZvYzU3WFNoSThVaU92SVZRclNac3Y3RlJPeGJtYUxFWGQ4THZxWHJTclpkbldGeWNkNWZLeXY2ZF96ZjEyYmZaVjF5X1hORGFwMlIzR0lLcnZaZnFMV1otSHlHYnJPWDdQMTdIb01PeTZ2djIzUV9XLWpZTjVXOEtIb2ppMjV0Yk9NeDQ?oc=5"
+    "https://news.google.com/rss/articles/CBMirgFBVV95cUxPTGE3S2FpMXMxd0JyUm5JYTE5Si13Z3lUSl9ZNV8zQUJ0Unc2TUZ2SDJaVXNuVVZkcC1mdnRlWnAwdWhoX3BoVnd0dTN3RWJ2X2NabVlGZUtYRHVXSGJ3cEZ5VzE3U19IejQwWVZ4dTZCcW84QjJaVmtzeXlOYzJ3b3lqb1c4TGZrUDFPZVE4YUpIc0ZucDA0d1kxdzQ4NWxrU0RJcmRIaEdkT0ROVFHSAbMBQVVfeXFMT0lBSkF5ZHBJdVFaa2x2bW03eUdnUWlBY3dCNU90WWxQUnlCYVF2MEZvYzU3WFNoSThVaU92SVZRclNac3Y3RlJPeGJtYUxFWGQ4THZxWHJTclpkbldGeWNkNWZLeXY2ZF96ZjEyYmZaVjF5X1hORGFwMlIzR0lLcnZaZnFMV1otSHlHYnJPWDdQMTdIb01PeTZ2djIzUV9XLWpZTjVXOEtIb2ppMjV0Yk9NeDQ?oc=5",
+    "https://news.google.com/rss/articles/CBMiwgFBVV95cUxQOGdWVXNJNlptTVBFRk5FQ0hmYmk1MWZfVjdBb3NqRy01SkNHQi1acTl6V21xTWhhRWdYWEt3bHIzOHdSV2dMM1hUellWVEZ3bHlQRHN0X3JsR2lkWFJOZGp3MEVQRkpEdHViRlRuNVZqZmdNQ1pNUHViMjNvWTJDNWRRdloxcUE0MzFLcmJSYWRrbzZXOVVOUFRJVTh0RlBOV3JnRWFVOU1MUjNaMU5JYmFsc3g4Mmh5SlRrSDBzbUk0QQ?oc=5"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-26",
-      "slot": "17:00",
-      "format": "live_trend",
-      "topic_key": "isro_polix_crab_nebula",
-      "headline": "🚀 India just became only the 2nd nation on Earth to map X-rays from deep space! 🌌",
-      "source": "ISRO Official Mission Briefs"
-    },
     {
       "date": "2026-12-26",
       "slot": "19:00",
@@ -486,6 +481,14 @@
       "topic_key": "global_smartphone_os_market_share",
       "headline": "Global Smartphone OS Share",
       "source": "Counterpoint Research / StatCounter"
+    },
+    {
+      "date": "2026-12-31",
+      "slot": "17:00",
+      "format": "science_space",
+      "topic_key": "self_glowing_wood",
+      "headline": "💡 What if your walls could glow in the dark for years without a single watt of electricity? 🪵✨",
+      "source": "Earth.com / Smithsonian Magazine"
     }
   ]
 }
