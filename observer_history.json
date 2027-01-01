@@ -1,6 +1,5 @@
 {
   "posted_slots": [
-    "2026-12-14_12:00",
     "2026-12-14_22:00",
     "2026-12-15_07:30",
     "2026-12-15_09:00",
@@ -99,7 +98,8 @@
     "2026-12-31_22:00",
     "2027-01-01_13:30",
     "2027-01-01_15:30",
-    "2027-01-01_19:00"
+    "2027-01-01_19:00",
+    "2027-01-01_20:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -226,7 +226,8 @@
     "birthday_paradox_probability",
     "world_india_geography_earth_science",
     "banana_radioactivity_stat",
-    "deepest_ocean_trenches"
+    "deepest_ocean_trenches",
+    "monty_hall_paradox"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -285,7 +286,8 @@
     "🎉 Just 23 people in a room give you a 50% chance that two share a birthday! 🤯",
     "Which river crosses the equator twice? / कौन सी नदी भूमध्य रेखा को दो बार पार करती है?",
     "🍌 Wait, are you glowing after that banana? Every single one is naturally radioactive! ☢️",
-    "Top 5 Deepest Ocean Trenches"
+    "Top 5 Deepest Ocean Trenches",
+    "In a 3-door game show, you pick Door 1. Host opens Door 3 with a goat. Should you switch to Door 2? / 3 दरवाजों वाले शो में आपने 1 चुना। होस्ट 3 खोलता है। क्या आपको 2 पर स्विच करना चाहिए?"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -302,14 +304,6 @@
     "https://news.google.com/rss/articles/CBMiwgFBVV95cUxQOGdWVXNJNlptTVBFRk5FQ0hmYmk1MWZfVjdBb3NqRy01SkNHQi1acTl6V21xTWhhRWdYWEt3bHIzOHdSV2dMM1hUellWVEZ3bHlQRHN0X3JsR2lkWFJOZGp3MEVQRkpEdHViRlRuNVZqZmdNQ1pNUHViMjNvWTJDNWRRdloxcUE0MzFLcmJSYWRrbzZXOVVOUFRJVTh0RlBOV3JnRWFVOU1MUjNaMU5JYmFsc3g4Mmh5SlRrSDBzbUk0QQ?oc=5"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-27",
-      "slot": "19:00",
-      "format": "science_space",
-      "topic_key": "early_universe_galaxies_jwst",
-      "headline": "🚀 Just 1 billion years after the Big Bang, the universe was already building cosmic giants! 🤯",
-      "source": "Phys.org"
-    },
     {
       "date": "2026-12-27",
       "slot": "22:00",
@@ -501,6 +495,14 @@
       "topic_key": "deepest_ocean_trenches",
       "headline": "Top 5 Deepest Ocean Trenches",
       "source": "NOAA / GEBCO"
+    },
+    {
+      "date": "2027-01-01",
+      "slot": "20:30",
+      "format": "math_paradox:en_with_hi_hint",
+      "topic_key": "monty_hall_paradox",
+      "headline": "In a 3-door game show, you pick Door 1. Host opens Door 3 with a goat. Should you switch to Door 2? / 3 दरवाजों वाले शो में आपने 1 चुना। होस्ट 3 खोलता है। क्या आपको 2 पर स्विच करना चाहिए?",
+      "source": ""
     }
   ]
 }
