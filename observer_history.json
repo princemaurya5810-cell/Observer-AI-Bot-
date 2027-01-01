@@ -1,6 +1,5 @@
 {
   "posted_slots": [
-    "2026-12-14_10:30",
     "2026-12-14_12:00",
     "2026-12-14_22:00",
     "2026-12-15_07:30",
@@ -99,7 +98,8 @@
     "2026-12-31_20:30",
     "2026-12-31_22:00",
     "2027-01-01_13:30",
-    "2027-01-01_15:30"
+    "2027-01-01_15:30",
+    "2027-01-01_19:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -225,7 +225,8 @@
     "plastic_eating_bacteria_recycling",
     "birthday_paradox_probability",
     "world_india_geography_earth_science",
-    "banana_radioactivity_stat"
+    "banana_radioactivity_stat",
+    "deepest_ocean_trenches"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -283,7 +284,8 @@
     "Plastic takes 450 years to break down. What if an enzyme could digest it in 24 hours? 🦠🧪",
     "🎉 Just 23 people in a room give you a 50% chance that two share a birthday! 🤯",
     "Which river crosses the equator twice? / कौन सी नदी भूमध्य रेखा को दो बार पार करती है?",
-    "🍌 Wait, are you glowing after that banana? Every single one is naturally radioactive! ☢️"
+    "🍌 Wait, are you glowing after that banana? Every single one is naturally radioactive! ☢️",
+    "Top 5 Deepest Ocean Trenches"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -300,14 +302,6 @@
     "https://news.google.com/rss/articles/CBMiwgFBVV95cUxQOGdWVXNJNlptTVBFRk5FQ0hmYmk1MWZfVjdBb3NqRy01SkNHQi1acTl6V21xTWhhRWdYWEt3bHIzOHdSV2dMM1hUellWVEZ3bHlQRHN0X3JsR2lkWFJOZGp3MEVQRkpEdHViRlRuNVZqZmdNQ1pNUHViMjNvWTJDNWRRdloxcUE0MzFLcmJSYWRrbzZXOVVOUFRJVTh0RlBOV3JnRWFVOU1MUjNaMU5JYmFsc3g4Mmh5SlRrSDBzbUk0QQ?oc=5"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-27",
-      "slot": "17:00",
-      "format": "ranking_card:ranking",
-      "topic_key": "top_smartphone_users_by_country",
-      "headline": "Top 5 Countries by Smartphone Users",
-      "source": "Newzoo Global Market Report 2024"
-    },
     {
       "date": "2026-12-27",
       "slot": "19:00",
@@ -499,6 +493,14 @@
       "topic_key": "banana_radioactivity_stat",
       "headline": "🍌 Wait, are you glowing after that banana? Every single one is naturally radioactive! ☢️",
       "source": "World Nuclear Association"
+    },
+    {
+      "date": "2027-01-01",
+      "slot": "19:00",
+      "format": "ranking_card:ranking",
+      "topic_key": "deepest_ocean_trenches",
+      "headline": "Top 5 Deepest Ocean Trenches",
+      "source": "NOAA / GEBCO"
     }
   ]
 }
