@@ -1,6 +1,5 @@
 {
   "posted_slots": [
-    "2026-12-15_07:30",
     "2026-12-15_09:00",
     "2026-12-15_12:00",
     "2026-12-15_13:30",
@@ -99,7 +98,8 @@
     "2027-01-01_15:30",
     "2027-01-01_19:00",
     "2027-01-01_20:30",
-    "2027-01-01_22:00"
+    "2027-01-01_22:00",
+    "2027-01-02_13:30"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -228,7 +228,8 @@
     "banana_radioactivity_stat",
     "deepest_ocean_trenches",
     "monty_hall_paradox",
-    "isro_lunar_mission_cost"
+    "isro_lunar_mission_cost",
+    "global_geothermal_milestone_2027"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -289,7 +290,8 @@
     "🍌 Wait, are you glowing after that banana? Every single one is naturally radioactive! ☢️",
     "Top 5 Deepest Ocean Trenches",
     "In a 3-door game show, you pick Door 1. Host opens Door 3 with a goat. Should you switch to Door 2? / 3 दरवाजों वाले शो में आपने 1 चुना। होस्ट 3 खोलता है। क्या आपको 2 पर स्विच करना चाहिए?",
-    "Moon Mission Cost Efficiency"
+    "Moon Mission Cost Efficiency",
+    "🌍 Zero coal, zero sun — deep earth heat just crossed 20 Gigawatts globally! 🌋"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -303,17 +305,10 @@
     "https://news.google.com/rss/articles/CBMipgFBVV95cUxQclBrRVVEdC1qRWh2Tl8xQ2FoLVk2OHFxdjY2STNCbmUzdjJmenhTT1BhUVFrYWlEZVo0YjlkMnlIbWp4QzlRdWVGcEg4Q2dXaXJiWGlCMXFXSUYwN2pBcGhoWmtKRzBXZDN3eVdVN09kYjI0SVBTZDZQQ3Q0TGw0VXB2dVBsSXc5aXk0UlFldkxHSzF3MUhzSWxkWkJFMkVpNkQ5UDFB?oc=5",
     "https://www.technologyreview.com/2026/12/28/1151713/far-uvc-invisible-light-makes-indoor-air-safer/",
     "https://news.google.com/rss/articles/CBMirgFBVV95cUxPTGE3S2FpMXMxd0JyUm5JYTE5Si13Z3lUSl9ZNV8zQUJ0Unc2TUZ2SDJaVXNuVVZkcC1mdnRlWnAwdWhoX3BoVnd0dTN3RWJ2X2NabVlGZUtYRHVXSGJ3cEZ5VzE3U19IejQwWVZ4dTZCcW84QjJaVmtzeXlOYzJ3b3lqb1c4TGZrUDFPZVE4YUpIc0ZucDA0d1kxdzQ4NWxrU0RJcmRIaEdkT0ROVFHSAbMBQVVfeXFMT0lBSkF5ZHBJdVFaa2x2bW03eUdnUWlBY3dCNU90WWxQUnlCYVF2MEZvYzU3WFNoSThVaU92SVZRclNac3Y3RlJPeGJtYUxFWGQ4THZxWHJTclpkbldGeWNkNWZLeXY2ZF96ZjEyYmZaVjF5X1hORGFwMlIzR0lLcnZaZnFMV1otSHlHYnJPWDdQMTdIb01PeTZ2djIzUV9XLWpZTjVXOEtIb2ppMjV0Yk9NeDQ?oc=5",
-    "https://news.google.com/rss/articles/CBMiwgFBVV95cUxQOGdWVXNJNlptTVBFRk5FQ0hmYmk1MWZfVjdBb3NqRy01SkNHQi1acTl6V21xTWhhRWdYWEt3bHIzOHdSV2dMM1hUellWVEZ3bHlQRHN0X3JsR2lkWFJOZGp3MEVQRkpEdHViRlRuNVZqZmdNQ1pNUHViMjNvWTJDNWRRdloxcUE0MzFLcmJSYWRrbzZXOVVOUFRJVTh0RlBOV3JnRWFVOU1MUjNaMU5JYmFsc3g4Mmh5SlRrSDBzbUk0QQ?oc=5"
+    "https://news.google.com/rss/articles/CBMiwgFBVV95cUxQOGdWVXNJNlptTVBFRk5FQ0hmYmk1MWZfVjdBb3NqRy01SkNHQi1acTl6V21xTWhhRWdYWEt3bHIzOHdSV2dMM1hUellWVEZ3bHlQRHN0X3JsR2lkWFJOZGp3MEVQRkpEdHViRlRuNVZqZmdNQ1pNUHViMjNvWTJDNWRRdloxcUE0MzFLcmJSYWRrbzZXOVVOUFRJVTh0RlBOV3JnRWFVOU1MUjNaMU5JYmFsc3g4Mmh5SlRrSDBzbUk0QQ?oc=5",
+    "https://news.google.com/rss/articles/CBMi0AFBVV95cUxNQUt5dE8tSU8yV1dRdWh2ODk2ek9MRVRPbGdDRE5PM09jbkZCcTVFM0piOTdlTzdWeElIQ0s4X01FUTB1Z2puQTVLamhXaGVaODU2OUhYTDdaQktQVkNFdmwxZXAxZ2R2ZWlVX0VobUs2UGQ5S0gyMktYdDVxeDBlYl9LLXZBRzBHUmltNHpkVDZNcU16VDBfVVQ5U2UzU1FmeFJveGJzVnNmZ2VMY0hMbk12S2RBMXRiTGdvNnJyYkxSeWhhekd1NWdsWUNzN0Z50gHXAUFVX3lxTE9kT24yQ1J0ZU5KU2NONmhxSTh6V0o3SVByRVhJNWxaWWdiTnhvenVDb3VyTjVQaGVNU0NLa2ptLWpVcXUybndLNTEwRTZWOVFPSm5UaGFUWGVnWU5RTU1SY2dwN2tjcEJiRlo0NU9vby0zcHlEblNvT0E1dzRVNE03N1BXd0FHOF9HTk1ieUxvbXhuS2VVODlrbkNJb055ZDJpbzk5Ul9EM09kdUF6bW1OYnpNaklLVTVsQVhyOUNIaWJJRFNpcm9tbW1FV0NoeDl6S1NPNWo0?oc=5"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-28",
-      "slot": "13:30",
-      "format": "science_space",
-      "topic_key": "quantum_gravity_flipped",
-      "headline": "What if gravity could actually push instead of pull in the quantum realm? 🌌🤯",
-      "source": "ScienceAlert"
-    },
     {
       "date": "2026-12-28",
       "slot": "17:00",
@@ -505,6 +500,14 @@
       "topic_key": "isro_lunar_mission_cost",
       "headline": "Moon Mission Cost Efficiency",
       "source": "ISRO / NASA"
+    },
+    {
+      "date": "2027-01-02",
+      "slot": "13:30",
+      "format": "live_trend",
+      "topic_key": "global_geothermal_milestone_2027",
+      "headline": "🌍 Zero coal, zero sun — deep earth heat just crossed 20 Gigawatts globally! 🌋",
+      "source": "International Renewable Energy Agency (IRENA)"
     }
   ]
 }
