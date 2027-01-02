@@ -1,6 +1,5 @@
 {
   "posted_slots": [
-    "2026-12-15_13:30",
     "2026-12-15_15:30",
     "2026-12-15_17:00",
     "2026-12-16_07:30",
@@ -99,7 +98,8 @@
     "2027-01-01_22:00",
     "2027-01-02_13:30",
     "2027-01-02_15:30",
-    "2027-01-02_17:00"
+    "2027-01-02_17:00",
+    "2027-01-02_19:00"
   ],
   "used_topics": [
     "geog_atacama_driest",
@@ -231,7 +231,8 @@
     "isro_lunar_mission_cost",
     "global_geothermal_milestone_2027",
     "mercator_projection_distortion",
-    "ai_computing_milestones"
+    "ai_computing_milestones",
+    "neutron_star_density"
   ],
   "used_headlines": [
     "Amazon is weaponizing AI agents to wage war on office drudgery—taking over live spreadsheet edits and document comments.",
@@ -295,7 +296,8 @@
     "Moon Mission Cost Efficiency",
     "🌍 Zero coal, zero sun — deep earth heat just crossed 20 Gigawatts globally! 🌋",
     "Ever felt like Greenland is a giant lurking at the top of the world? 🧊 It’s actually 14x smaller than Africa! 🌍🤯",
-    "The Evolution of AI Computing Power"
+    "The Evolution of AI Computing Power",
+    "The Density of a Neutron Star"
   ],
   "used_rss_urls": [
     "https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/",
@@ -313,14 +315,6 @@
     "https://news.google.com/rss/articles/CBMi0AFBVV95cUxNQUt5dE8tSU8yV1dRdWh2ODk2ek9MRVRPbGdDRE5PM09jbkZCcTVFM0piOTdlTzdWeElIQ0s4X01FUTB1Z2puQTVLamhXaGVaODU2OUhYTDdaQktQVkNFdmwxZXAxZ2R2ZWlVX0VobUs2UGQ5S0gyMktYdDVxeDBlYl9LLXZBRzBHUmltNHpkVDZNcU16VDBfVVQ5U2UzU1FmeFJveGJzVnNmZ2VMY0hMbk12S2RBMXRiTGdvNnJyYkxSeWhhekd1NWdsWUNzN0Z50gHXAUFVX3lxTE9kT24yQ1J0ZU5KU2NONmhxSTh6V0o3SVByRVhJNWxaWWdiTnhvenVDb3VyTjVQaGVNU0NLa2ptLWpVcXUybndLNTEwRTZWOVFPSm5UaGFUWGVnWU5RTU1SY2dwN2tjcEJiRlo0NU9vby0zcHlEblNvT0E1dzRVNE03N1BXd0FHOF9HTk1ieUxvbXhuS2VVODlrbkNJb055ZDJpbzk5Ul9EM09kdUF6bW1OYnpNaklLVTVsQVhyOUNIaWJJRFNpcm9tbW1FV0NoeDl6S1NPNWo0?oc=5"
   ],
   "recent_posts": [
-    {
-      "date": "2026-12-28",
-      "slot": "22:00",
-      "format": "adaptive_chart:donut",
-      "topic_key": "global_internet_traffic_split",
-      "headline": "Who Runs the Internet?",
-      "source": "Sandvine Global Internet Phenomena Report"
-    },
     {
       "date": "2026-12-29",
       "slot": "13:30",
@@ -512,6 +506,14 @@
       "topic_key": "ai_computing_milestones",
       "headline": "The Evolution of AI Computing Power",
       "source": "Our World in Data"
+    },
+    {
+      "date": "2027-01-02",
+      "slot": "19:00",
+      "format": "spotlight_card:spotlight",
+      "topic_key": "neutron_star_density",
+      "headline": "The Density of a Neutron Star",
+      "source": "NASA"
     }
   ]
 }
